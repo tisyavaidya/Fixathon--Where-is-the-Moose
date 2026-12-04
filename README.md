@@ -16,13 +16,22 @@ pip install -r requirements.txt
 python scripts/fetch_roads.py          # OpenStreetMap roads -> data/roads.geojson, for the road alert
 python app/app.py                      # opens the Streamlit app in the browser
 ```
-- **Left:** the clip frame with the edge-model boxes, foot points and track labels, plus a frame slider (60 frames, 2 fps) and Play.
-- **Right:** the aerial map, with
+Pick the camera and clip at the top. The player below runs in the browser (`app/player.html`), so playback is smooth:
+- **Left:** the clip frame with the edge-model boxes, foot points, short foot trails and labels with the distance.
+  Between the edge model's boxes (it boxes about every 4th frame) the box is drawn dashed, interpolated.
+- **Right:** the aerial map (Dusk, Aerial or Streets), with
   - the camera pin;
   - the viewshed: the image circle projected onto the ground, shaded by range (10, 25 and 50 m);
-  - deer tracks with their 90 % regions;
+  - deer gliding along their tracks, with heading arrows, trails and their 90 % regions;
   - roads, and a road alert when a deer is within 50 m of a road and heading towards it.
-- **Below the frame and map:** distance, band, speed, heading and distance to the road for every deer, then the accuracy panel.
+- **Timeline:** play, step, speed (0.5–4×) and one lane per deer track; drag to scrub. Keys: space, ← and →.
+- **Below:** deer in view, nearest, fastest, road alerts, and a card per deer (distance, band, speed, heading,
+  90 % range, road). Hover a card to highlight that deer in the frame and on the map. Then the accuracy panel.
+
+**Guess the deer** (switch at the top, `app/game.html`): a spinning globe flies down to Sättra Gård. Each of 5 rounds
+shows a real frame with one deer spotlighted; click the aerial map where you think it stands, then see where the
+model puts it, how far off you were and your points (1000 × e^(−error / 12 m)). The answers are the model's
+positions, not surveyed ground truth. Needs internet (MapLibre GL, Esri imagery, fonts).
 
 The app reads the other tracks' files when they exist and says what is still missing:
 

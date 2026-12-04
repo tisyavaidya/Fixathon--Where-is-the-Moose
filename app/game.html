@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- "Guess the deer": a spinning globe flies down to Sättra Gård; each round shows one real Flox frame with one
+     deer, the player clicks where it stands, and the model's position is revealed. Data: FloxApp.game_pool(). -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<style>
+:root { --bg: #050a09; --text: #eaf2ec; --muted: #8fa59a; --dim: #5d7268; --line: rgba(255,255,255,.1);
+  --amber: #ffb547; --coral: #ff7a59; --mint: #3ee6b0; --red: #ff4d5e; --sky: #6cc6ff;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+#wrap { position: relative; height: 100vh; border-radius: 22px; overflow: hidden; background: var(--bg); border: 1px solid rgba(255,255,255,.07); }
+#map { position: absolute; inset: 0; }
+#map canvas { outline: none; }
+.stars { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.5s;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 78% 12%, #fff9, transparent),
+    radial-gradient(1.5px 1.5px at 36% 72%, #fff7, transparent), radial-gradient(1px 1px at 88% 64%, #fff8, transparent),
+    radial-gradient(1px 1px at 55% 30%, #fff6, transparent), radial-gradient(1.5px 1.5px at 22% 88%, #fff7, transparent),
+    radial-gradient(1px 1px at 66% 86%, #fff8, transparent), radial-gradient(1px 1px at 92% 34%, #fff6, transparent),
+    radial-gradient(1px 1px at 6% 52%, #fff7, transparent), radial-gradient(1px 1px at 44% 8%, #fff6, transparent); }
+.maplibregl-ctrl-attrib { background: rgba(8,12,11,.7) !important; color: #8fa59a !important; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #b9cbc1 !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+.glass { background: rgba(10,16,14,.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+.fade { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.hidden { opacity: 0; pointer-events: none; transform: translateY(14px); }
+.btn { border: 0; border-radius: 14px; padding: 13px 22px; font-weight: 600; font-size: 15px; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 12px 30px -10px rgba(255,122,89,.8);
+  transition: transform .15s, opacity .2s, filter .2s; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; }
+.btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
+.btn:disabled { opacity: .35; transform: none; cursor: not-allowed; box-shadow: none; }
+.btn.ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.grad { background: linear-gradient(90deg, var(--amber), var(--coral) 45%, var(--mint) 90%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: flow 8s ease-in-out infinite alternate; }
+@keyframes flow { to { background-position: 100% 0; } }
+.warnchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
+  color: #ffd79a; border: 1px solid rgba(255,181,71,.35); background: rgba(255,181,71,.08); }
+.warnchip i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+/* intro */
+#intro { position: absolute; left: 56px; top: 50%; transform: translateY(-50%); width: 470px; padding: 34px 34px 30px; z-index: 5; }
+#intro.hidden { transform: translate(-20px, -50%); }
+#intro h1 { margin: 12px 0 12px; font: 700 44px/1.02 var(--display); letter-spacing: -.03em; }
+#intro p { color: #c5d4cb; margin: 0 0 22px; font-size: 15px; }
+.how { display: grid; gap: 10px; margin: 0 0 26px; }
+.how div { display: flex; gap: 12px; align-items: flex-start; color: #c5d4cb; font-size: 13.5px; }
+.how b { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--display);
+  background: rgba(255,181,71,.14); color: var(--amber); }
+.intro-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.globe-tag { position: absolute; right: 30px; bottom: 30px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
+.globe-tag b { display: block; color: var(--text); font: 600 15px var(--display); }
+
+/* HUD */
+#hud { position: absolute; top: 18px; right: 18px; z-index: 6; display: flex; gap: 10px; }
+.hudbox { padding: 10px 16px; border-radius: 16px; }
+.hudbox .k { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.hudbox .v { font: 700 22px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.dots { display: flex; gap: 6px; margin-top: 7px; }
+.dots i { width: 22px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); transition: background .4s; }
+.dots i.done { background: var(--mint); } .dots i.now { background: var(--amber); }
+
+/* round card */
+#card { position: absolute; left: 18px; top: 18px; bottom: 18px; width: 470px; z-index: 6; padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+#card.hidden { transform: translateX(-30px); }
+.card-h { display: flex; justify-content: space-between; align-items: center; }
+.card-h .where { font: 600 16px var(--display); margin-top: 3px; }
+.photo { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+.photo img.f { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.photo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spot { stroke-width: 5; fill: none; animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { stroke-opacity: .35; } }
+.crop { position: absolute; right: 10px; bottom: 10px; width: 34%; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  border: 2px solid var(--c, var(--amber)); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.crop img { width: 100%; height: 100%; display: block; }
+.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.6); }
+.ask { font-size: 14.5px; color: #d5e2da; }
+.ask b { color: var(--text); }
+.clues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.clue { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.clue .k { font-size: 10.5px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.clue .v { font: 600 14px var(--display); margin-top: 2px; }
+.actions { margin-top: auto; display: flex; gap: 10px; align-items: center; }
+.tip { color: var(--muted); font-size: 12.5px; }
+.result { display: none; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(62,230,176,.12), rgba(255,181,71,.08)); border: 1px solid rgba(62,230,176,.3); }
+.result.on { display: block; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } }
+.result .row { display: flex; justify-content: space-between; align-items: baseline; }
+.result .pts { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+.result .verdict { font: 600 17px var(--display); }
+.result .sub { color: #c5d4cb; font-size: 13px; margin-top: 8px; }
+
+/* markers */
+.camm { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); border: 2.5px solid #fff; animation: halo 2.4s ease-out infinite; }
+.camm svg { width: 18px; height: 18px; }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgba(255,181,71,.6); } to { box-shadow: 0 0 0 22px rgba(255,181,71,0); } }
+.guess { width: 30px; height: 42px; transform-origin: 50% 100%; animation: drop .45s cubic-bezier(.3,1.6,.5,1); cursor: grab; }
+.guess svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+@keyframes drop { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
+.answer { position: relative; width: 22px; height: 22px; }
+.answer .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 18px var(--c); animation: drop .5s cubic-bezier(.3,1.6,.5,1); }
+.answer .aring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); animation: ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
+@keyframes ping { to { transform: scale(3.6); opacity: 0; } }
+.mtag { padding: 4px 9px; border-radius: 8px; font: 600 12px var(--display); white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.mtag.err { background: #fff; color: #0b1210; }
+.mtag.lab { background: rgba(10,16,14,.85); color: #ffe2b0; border: 1px solid rgba(255,181,71,.4); font-size: 11px; padding: 2px 7px; }
+
+/* summary */
+#summary { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 620px; padding: 30px; z-index: 7; text-align: center; }
+#summary.hidden { transform: translate(-50%, -46%); }
+.ring { position: relative; width: 168px; height: 168px; margin: 8px auto 6px; }
+.ring svg { transform: rotate(-90deg); }
+.ring .c { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
+.ring .c b { font: 700 38px/1 var(--display); font-variant-numeric: tabular-nums; }
+.ring .c span { color: var(--muted); font-size: 12px; margin-top: 4px; }
+#rank { font: 700 26px var(--display); margin: 6px 0 2px; }
+.rounds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0 24px; }
+.rd { border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.rd img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.rd div { padding: 7px 4px; font-size: 12px; } .rd b { display: block; font: 700 15px var(--display); }
+.note { color: var(--dim); font-size: 11.5px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <div class="stars" id="stars"></div>
+
+  <div class="glass fade" id="intro">
+    <div class="eyebrow">A game · Flox edge cameras</div>
+    <h1>Where exactly is that <span class="grad">deer?</span></h1>
+    <p>Three wildlife cameras watch a farm in Sweden. They see deer, but not where the deer stand. Can you do better than the computer?</p>
+    <div class="how">
+      <div><b>1</b>Look at a real camera frame. One deer is highlighted.</div>
+      <div><b>2</b>Click the aerial map where you think it is standing.</div>
+      <div><b>3</b>See where our model puts it. Closer means more points.</div>
+    </div>
+    <div class="intro-foot"><button class="btn" id="start">Start · 5 rounds <span>→</span></button><span id="introNote"></span></div>
+  </div>
+  <div class="globe-tag fade" id="globeTag"><b>Sättra Gård, Sweden</b>59.41° N · 17.47° E</div>
+
+  <div id="hud" class="fade hidden">
+    <div class="glass hudbox"><div class="k">Round</div><div class="v" id="hRound">1 / 5</div><div class="dots" id="dots"></div></div>
+    <div class="glass hudbox"><div class="k">Score</div><div class="v" id="hScore">0</div></div>
+  </div>
+
+  <div class="glass fade hidden" id="card">
+    <div class="card-h">
+      <div><div class="eyebrow" id="cTime"></div><div class="where" id="cWhere"></div></div>
+      <span id="cWarn"></span>
+    </div>
+    <div class="photo" id="photo"><img class="f" id="cFrame" alt="camera frame"><svg id="cSvg" preserveAspectRatio="none"></svg>
+      <div class="crop" id="cCropBox"><img id="cCrop" alt="zoomed deer"><span>ZOOM</span></div></div>
+    <div class="ask" id="cAsk"></div>
+    <div class="clues" id="cClues"></div>
+    <div class="result" id="cResult"></div>
+    <div class="actions"><button class="btn" id="lock" disabled>Lock in guess</button><span class="tip" id="tip">Click the map to place your pin. Drag it to adjust.</span></div>
+  </div>
+
+  <div class="glass fade hidden" id="summary">
+    <div class="eyebrow">Your result</div>
+    <div class="ring"><svg width="168" height="168"><circle cx="84" cy="84" r="74" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+      <circle id="arc" cx="84" cy="84" r="74" stroke="url(#gr)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465" style="transition: stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)"/>
+      <defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#3ee6b0"/><stop offset=".5" stop-color="#ffb547"/><stop offset="1" stop-color="#ff7a59"/></linearGradient></defs></svg>
+      <div class="c"><b id="sTotal">0</b><span>of 5000</span></div></div>
+    <div id="rank"></div><div class="tip" id="rankSub"></div>
+    <div class="rounds" id="sRounds"></div>
+    <button class="btn" id="again">Play again <span>↻</span></button>
+    <div class="note" id="sNote"></div>
+  </div>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const G = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id), ROUNDS = 5;
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const CAM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const PIN = '<svg viewBox="0 0 30 42"><path d="M15 41s13-13.6 13-25A13 13 0 0 0 2 16c0 11.4 13 25 13 25z" fill="#fff"/><circle cx="15" cy="16" r="6" fill="#0b1210"/></svg>';
+const FARM = G.rounds.length ? G.rounds[0].cam : [59.412, 17.466];
+
+/* ---------- geometry on the ground (metres around a point) ---------- */
+const off = (lat, lon, dE, dN) => [lon + dE / (111320 * Math.cos(lat * Math.PI / 180)), lat + dN / 110540];
+const circle = (lat, lon, r) => Array.from({ length: 73 }, (_, k) => { const a = k / 72 * 2 * Math.PI; return off(lat, lon, r * Math.sin(a), r * Math.cos(a)); });
+function cone(lat, lon, hd, fov, r) {
+  const pts = [[lon, lat]];
+  for (let k = 0; k <= 30; k++) { const b = (hd - fov / 2 + fov * k / 30) * Math.PI / 180; pts.push(off(lat, lon, r * Math.sin(b), r * Math.cos(b))); }
+  pts.push([lon, lat]); return pts;
+}
+function dist(a, b) {                          // [lat, lon] -> metres
+  const R = 6371008.8, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fc = feats => ({ type: 'FeatureCollection', features: feats });
+const poly = c => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [c] }, properties: {} });
+const line = c => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: {} });
+
+/* ---------- the globe ---------- */
+const map = new maplibregl.Map({
+  container: 'map', center: [FARM[1] - 40, 32], zoom: 1.55, maxZoom: 20.5, attributionControl: false, fadeDuration: 0,
+  style: { version: 8, projection: { type: 'globe' },
+    sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 8, 0] },
+    sources: { sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Esri World Imagery' } },
+    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#050a09' } },
+             { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }] },
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Frames: Flox' }), 'bottom-right');
+let spinning = true;
+(function spin() { if (spinning && !map.isMoving()) { const c = map.getCenter(); map.jumpTo({ center: [c.lng + 0.06, c.lat] }); } requestAnimationFrame(spin); })();
+map.on('mousedown', () => { if (phase === 'intro') spinning = false; });
+map.on('mouseup', () => { if (phase === 'intro') setTimeout(() => { spinning = phase === 'intro'; }, 1500); });
+
+map.on('load', () => {
+  for (const [id, type, paint] of [
+    ['cone', 'fill', { 'fill-color': '#ffb547', 'fill-opacity': .2 }],
+    ['coneEdge', 'line', { 'line-color': '#ffb547', 'line-width': 1.5, 'line-opacity': .7, 'line-dasharray': [2, 2] }],
+    ['rings', 'line', { 'line-color': '#ffffff', 'line-width': 1.2, 'line-opacity': .45, 'line-dasharray': [1, 2] }],
+    ['region', 'fill', { 'fill-color': '#3ee6b0', 'fill-opacity': .18 }],
+    ['regionEdge', 'line', { 'line-color': '#3ee6b0', 'line-width': 1.5, 'line-dasharray': [2, 1.5] }],
+    ['linkGlow', 'line', { 'line-color': '#000', 'line-width': 7, 'line-opacity': .35 }],
+    ['link', 'line', { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1.5, 1.2] }],
+  ]) {
+    const src = id.replace(/Edge|Glow/, '');
+    if (!map.getSource(src)) map.addSource(src, { type: 'geojson', data: fc([]) });
+    map.addLayer({ id, type, source: src, paint, layout: type === 'line' ? { 'line-cap': 'round', 'line-join': 'round' } : {} });
+  }
+});
+const setData = (src, feats) => map.getSource(src) && map.getSource(src).setData(fc(feats));
+
+/* ---------- game state ---------- */
+let phase = 'intro', rounds = [], k = 0, total = 0, results = [], guess = null, mk = {};
+$('introNote').innerHTML = G.geometry === 'stand-in' ? '<span class="warnchip"><i></i>Stand-in geometry: answers not final</span>' : '';
+if (!G.rounds.length) { $('start').disabled = true; $('introNote').textContent = 'No deer with a ground position yet: the game needs geometry.'; }
+const pad = () => ({ left: Math.min(520, innerWidth * .45), right: 60, top: 90, bottom: 60 });
+function marker(el, ll, opts = {}) { return new maplibregl.Marker({ element: el, ...opts }).setLngLat([ll[1], ll[0]]).addTo(map); }
+function el(html, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; return d; }
+function clearRound() { Object.values(mk).forEach(m => m && m.remove()); mk = {}; ['region', 'link'].forEach(s => setData(s, [])); guess = null; }
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+function pick() {                              // 5 rounds, every camera if possible, new order each game
+  const pool = [...G.rounds].sort(() => Math.random() - .5), out = [], seen = new Set();
+  for (const r of pool) if (out.length < ROUNDS && !seen.has(r.camera)) { out.push(r); seen.add(r.camera); }
+  for (const r of pool) if (out.length < ROUNDS && !out.includes(r)) out.push(r);
+  return out.sort(() => Math.random() - .5);
+}
+function startGame() {
+  rounds = pick(); k = 0; total = 0; results = [];
+  $('dots').innerHTML = rounds.map(() => '<i></i>').join('');
+  show('intro', false); show('globeTag', false); show('summary', false); $('stars').style.opacity = 0;
+  spinning = false; goRound(true);
+}
+function goRound(fromSpace) {
+  clearRound(); phase = 'flying';
+  const r = rounds[k], [la, lo] = r.cam;
+  show('card', false);
+  $('hRound').textContent = `${k + 1} / ${rounds.length}`; $('hScore').textContent = total;
+  [...$('dots').children].forEach((d, j) => d.className = j < k ? 'done' : j === k ? 'now' : '');
+  setData('cone', [poly(cone(la, lo, r.heading, 120, 70))]);
+  setData('rings', [10, 25, 50].map(d => line(circle(la, lo, d))));
+  mk.cam = marker(el(CAM_ICON, 'camm'), r.cam);
+  [10, 25, 50].forEach(d => { const p = off(la, lo, d * Math.sin((r.heading + 75) * Math.PI / 180), d * Math.cos((r.heading + 75) * Math.PI / 180));
+    mk['r' + d] = marker(el(`${d} m`, 'mtag lab'), [p[1], p[0]]); });
+  const look = off(la, lo, 22 * Math.sin(r.heading * Math.PI / 180), 22 * Math.cos(r.heading * Math.PI / 180));
+  const prev = k > 0 ? rounds[k - 1].camera : null;
+  map.flyTo({ center: look, zoom: 18.7, bearing: 0, pitch: 0, padding: pad(), essential: true,
+              duration: fromSpace ? 7000 : prev === r.camera ? 900 : 3200, curve: fromSpace ? 1.7 : 1.3 });
+  fillCard(r);
+  map.once('moveend', () => { phase = 'guess'; show('card', true); show('hud', true); });
+}
+function fillCard(r) {
+  $('cTime').textContent = `${r.time_local.slice(0, 10)} · ${r.time_local.slice(11, 16)}`;
+  $('cWhere').textContent = `${r.site[0].toUpperCase() + r.site.slice(1)} camera · ${r.camera.slice(-6)}`;
+  $('cWarn').innerHTML = G.geometry === 'stand-in' ? '<span class="warnchip"><i></i>stand-in</span>' : '';
+  $('cFrame').src = r.frame; $('cCrop').src = r.crop; $('cCropBox').style.setProperty('--c', r.color);
+  const [x1, y1, x2, y2] = r.box, p = 14;
+  $('cSvg').setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
+  $('cSvg').innerHTML = `<defs><mask id="m"><rect width="${G.W}" height="${G.H}" fill="#fff"/><rect x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="14" fill="#000"/></mask></defs>
+    <rect width="${G.W}" height="${G.H}" fill="#000" opacity=".5" mask="url(#m)"/>
+    <rect class="spot" x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="14" stroke="${r.color}"/>`;
+  $('cAsk').innerHTML = `The camera is the <b>orange pin</b>, looking <b>${COMPASS[Math.round(r.heading / 45) % 8]}</b> (the shaded fan). <b>Where is this deer standing?</b>`;
+  $('cClues').innerHTML = [['Facing', `${r.heading}° ${COMPASS[Math.round(r.heading / 45) % 8]}`], ['Box height', `${Math.round(r.box[3] - r.box[1])} px`],
+    ['Foot point', `${Math.round((r.box[0] + r.box[2]) / 2)}, ${Math.round(r.box[3])}`]]
+    .map(([a, b]) => `<div class="clue"><div class="k">${a}</div><div class="v">${b}</div></div>`).join('');
+  $('cResult').className = 'result'; $('lock').disabled = true; $('lock').textContent = 'Lock in guess';
+  $('lock').onclick = lockIn; $('tip').textContent = 'Click the map to place your pin. Drag it to adjust.';
+}
+map.on('click', e => {
+  if (phase !== 'guess') return;
+  const ll = [e.lngLat.lat, e.lngLat.lng];
+  if (!mk.guess) {
+    mk.guess = marker(el(PIN, 'guess'), ll, { anchor: 'bottom', draggable: true });
+    mk.guess.on('drag', () => { const p = mk.guess.getLngLat(); guess = [p.lat, p.lng]; });
+  } else mk.guess.setLngLat(e.lngLat);
+  guess = ll; $('lock').disabled = false;
+});
+function verdict(e) { return e < 3 ? ['Spot on!', '🎯'] : e < 8 ? ['So close', '🔥'] : e < 20 ? ['Not bad', '👍'] : e < 50 ? ['Right area', '🧭'] : ['Way off', '🌲']; }
+function lockIn() {
+  if (!guess || phase !== 'guess') return;
+  phase = 'reveal'; const r = rounds[k], ans = r.answer, err = dist(guess, ans), pts = Math.round(1000 * Math.exp(-err / 12));
+  total += pts; results.push({ r, err, pts });
+  if (mk.guess) mk.guess.setDraggable(false);
+  const a = el('<span class="aring"></span><span class="core"></span>', 'answer'); a.style.setProperty('--c', r.color);
+  mk.ans = marker(a, ans);
+  if (r.region) setData('region', [poly(r.region.map(([la, lo]) => [lo, la]))]);
+  const t0 = performance.now(), g = [guess[1], guess[0]], b = [ans[1], ans[0]];
+  (function grow(now) { const q = Math.min(1, (now - t0) / 700), e = 1 - (1 - q) ** 3;
+    setData('link', [line([g, [g[0] + (b[0] - g[0]) * e, g[1] + (b[1] - g[1]) * e]])]); if (q < 1) requestAnimationFrame(grow); })(t0);
+  mk.err = marker(el(`${err < 10 ? err.toFixed(1) : Math.round(err)} m off`, 'mtag err'), [(guess[0] + ans[0]) / 2, (guess[1] + ans[1]) / 2]);
+  const bb = new maplibregl.LngLatBounds(g, g).extend(b).extend([r.cam[1], r.cam[0]]);
+  map.fitBounds(bb, { padding: pad(), maxZoom: 19.4, duration: 1200 });
+  const [v, icon] = verdict(err);
+  $('cResult').innerHTML = `<div class="row"><span class="verdict">${icon} ${v}</span><span class="pts" id="ptsNum">+0</span></div>
+    <div class="sub">You were <b>${err < 10 ? err.toFixed(1) : Math.round(err)} m</b> from where our model puts deer ${r.label}, ${r.dist.toFixed(0)} m from the camera.
+    ${r.region ? 'The green area is the model\'s own 90 % region.' : ''}</div>`;
+  $('cResult').className = 'result on';
+  countUp($('ptsNum'), pts, '+'); countUp($('hScore'), total, '', total - pts);
+  $('lock').disabled = false; $('lock').textContent = k + 1 < rounds.length ? 'Next round →' : 'See my result →';
+  $('lock').onclick = () => { k++; k < rounds.length ? goRound(false) : endGame(); };
+  $('tip').textContent = '';
+  [...$('dots').children][k].className = 'done';
+}
+function countUp(node, to, prefix = '', from = 0) {
+  const t0 = performance.now();
+  (function go(now) { const q = Math.min(1, (now - t0) / 900), e = 1 - (1 - q) ** 3; node.textContent = prefix + Math.round(from + (to - from) * e);
+    if (q < 1) requestAnimationFrame(go); })(t0);
+}
+function endGame() {
+  phase = 'summary'; show('card', false); show('hud', false); clearRound();
+  ['cone', 'rings'].forEach(s => setData(s, []));
+  map.flyTo({ center: [FARM[1], FARM[0] - 6], zoom: 1.7, duration: 5200, curve: 1.6, padding: { left: 0, right: 0, top: 0, bottom: 0 }, essential: true });
+  map.once('moveend', () => { spinning = true; $('stars').style.opacity = 1; });
+  const max = rounds.length * 1000;
+  const [rank, sub] = total >= .8 * max ? ['Deer whisperer', 'You read a fisheye lens like a map.'] : total >= .5 * max ? ['Sharp-eyed ranger', 'Most of your pins landed near the deer.']
+    : total >= .25 * max ? ['Keen tracker', 'Distances in a fisheye lens are tricky. That is why we built this.'] : ['Lost in the woods', 'Hard, isn\'t it? That is exactly why the camera needs geometry.'];
+  $('rank').innerHTML = `<span class="grad">${rank}</span>`; $('rankSub').textContent = sub;
+  $('sRounds').innerHTML = results.map(x => `<div class="rd"><img src="${x.r.crop}" alt=""><div><b>${x.pts}</b>${x.err < 10 ? x.err.toFixed(1) : Math.round(x.err)} m off</div></div>`).join('');
+  $('sNote').textContent = G.geometry === 'stand-in' ? 'Answers come from stand-in geometry for now; they become the real model\'s positions when geo.py lands.'
+    : 'Answers are our model\'s positions, not surveyed ground truth.';
+  $('sTotal').textContent = '0';
+  setTimeout(() => { show('summary', true); countUp($('sTotal'), total); $('arc').style.strokeDashoffset = 465 * (1 - total / max); }, 1800);
+}
+$('start').onclick = startGame;
+$('again').onclick = () => { $('arc').style.strokeDashoffset = 465; startGame(); };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('lock').disabled && phase !== 'flying') $('lock').click(); });
+</script>
+</body>
+</html>

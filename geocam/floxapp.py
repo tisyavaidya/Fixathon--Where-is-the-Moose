@@ -310,7 +310,7 @@ class FloxApp:
     def viewshed(self, camera, ranges=(10, 25, 50), n_spokes=120, n_steps=60, max_m=300.0):
         """Ground the camera watches, as lat/lon polygons per reliable range: the image circle is swept along
         spokes from its centre to its edge; every pixel the geometry maps to the ground counts, and the farthest
-        ground point per spoke (capped at each range) outlines the polygon. Needs geometry."""
+        ground point in each 2-degree bearing slice (capped at each range) outlines the polygon. Needs geometry."""
         key = (camera, ranges)
         if key in self._viewsheds:
             return self._viewsheds[key]
@@ -318,8 +318,9 @@ class FloxApp:
         if self.geo is None or cam is None:
             return {}
         cx, cy, R = self.image_circle()
-        far = {}                                     # spoke -> (bearing deg, distance m)
-        for k, phi in enumerate(np.linspace(0, 2 * math.pi, n_spokes, endpoint=False)):
+        heading = self.cameras[camera].get("camera_heading_deg", 0)
+        far = {}                                     # 2-degree bearing slice -> farthest watched ground (bearing, m)
+        for phi in np.linspace(0, 2 * math.pi, n_spokes, endpoint=False):
             for s in np.linspace(0.02, 1.0, n_steps) * R:
                 u, v = cx + s * math.cos(phi), cy + s * math.sin(phi)
                 if not (0 <= u < W and 0 <= v < H):
@@ -333,13 +334,20 @@ class FloxApp:
                 E, N = wgs84_to_crs(lat, lon, SWEREF)
                 de, dn = float(E) - cam["E"], float(N) - cam["N"]
                 d = math.hypot(de, dn)
-                if d <= max_m and d > far.get(k, (0, -1))[1]:
-                    far[k] = (math.degrees(math.atan2(de, dn)), d)
+                if 0.5 < d <= max_m:
+                    b = math.degrees(math.atan2(de, dn))
+                    k = int(((b - heading + 180) % 360) // 2)
+                    if d > far.get(k, (0, -1))[1]:
+                        far[k] = (b, d)
         if not far:
             self._viewsheds[key] = {}
             return {}
-        heading = self.cameras[camera].get("camera_heading_deg", 0)
-        pts = sorted(far.values(), key=lambda bd: (bd[0] - heading + 180) % 360)     # left to right across the view
+        pts = [far[k] for k in sorted(far)]          # left to right across the view
+        if len(pts) >= 9:                            # median over 9 slices, then a 3-slice mean: no spikes, no zigzag
+            d = np.array([p[1] for p in pts]); dp = np.pad(d, 4, mode="edge")
+            d = np.array([np.median(dp[k:k + 9]) for k in range(len(d))])
+            d = np.convolve(np.pad(d, 1, mode="edge"), np.ones(3) / 3, "valid")
+            pts = [(b, float(dd)) for (b, _), dd in zip(pts, d)]
         out = {}
         for r in ranges:
             poly = [(cam["lat"], cam["lon"])]
@@ -350,6 +358,146 @@ class FloxApp:
             out[r] = poly
         self._viewsheds[key] = out
         return out
+
+    # ------------------------------------------------------------- the guessing game
+    def _box_for(self, event_id, track_id, f):
+        for r in self.boxes_at.get((event_id, f), []):
+            if self.track_of_box.get((event_id, f, round(_num(r["foot_u"]), 1), round(_num(r["foot_v"]), 1))) == track_id:
+                return [_num(r[k]) for k in ("x1", "y1", "x2", "y2")]
+        return None
+
+    def game_pool(self, n=12, width=1152, quality=74, min_m=3.0, max_m=60.0, seed=7):
+        """Rounds for the 'guess where the deer stands' game, JSON-ready: one box per deer track (day clips, the
+        middle box with a ground position between min_m and max_m), spread over the cameras. Each round: the frame
+        (base64 JPEG), a zoomed crop of the deer, its box, the camera, and the model's position (+ 90 % region)."""
+        import base64, random
+
+        def jpg(img, q=quality):
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])
+            return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
+
+        by_cam = defaultdict(list)
+        for eid, trs in self.tracks.items():
+            e = self.events.get(eid)
+            if not e or any(rs and rs[0].get("night") == "True" for (k, _), rs in self.boxes_at.items() if k == eid):
+                continue
+            for tid, rs in trs.items():
+                ok = [r for r in rs if math.isfinite(r["lat"]) and min_m <= r["dist_m"] <= max_m
+                      and self._box_for(eid, tid, r["frame_index"])]
+                if ok:
+                    by_cam[e["device_serial"]].append((eid, tid, ok[len(ok) // 2]))
+        rng = random.Random(seed)
+        for v in by_cam.values():
+            rng.shuffle(v)
+        picks, cams = [], sorted(by_cam)
+        while len(picks) < n and any(by_cam[c] for c in cams):      # round robin: every camera gets a turn
+            for c in cams:
+                if by_cam[c] and len(picks) < n:
+                    picks.append(by_cam[c].pop())
+        out = []
+        for eid, tid, r in picks:
+            f, cam = r["frame_index"], self.events[eid]["device_serial"]
+            img = self.frame(eid, f)
+            if img is None:
+                continue
+            x1, y1, x2, y2 = self._box_for(eid, tid, f)
+            s = max(x2 - x1, y2 - y1) * 2.8 + 60
+            cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+            a, b = int(max(0, min(W - s, cx - s / 2))), int(max(0, min(H - s, cy - s / 2)))
+            crop = cv2.resize(img[b:b + int(s), a:a + int(s)], (300, 300), interpolation=cv2.INTER_CUBIC)
+            h = int(round(width * H / W))
+            reg = self.ellipses.get((eid, tid, f))
+            c, rec = self.cam_pos[cam], self.cameras[cam]
+            out.append(dict(
+                event_id=eid, camera=cam, site=rec.get("site", "").replace("sattra_gard_", "").replace("_", " "),
+                heading=rec.get("camera_heading_deg", 0), time_local=self.events[eid].get("event_time_local", ""),
+                cam=[c["lat"], c["lon"]], frame=jpg(cv2.resize(img, (width, h), interpolation=cv2.INTER_AREA)),
+                crop=jpg(crop, 82), box=[round(v, 1) for v in (x1, y1, x2, y2)],
+                answer=[round(r["lat"], 7), round(r["lon"], 7)], dist=round(r["dist_m"], 1),
+                label=short(tid), color=self.track_color[tid],
+                region=None if not reg else [[round(la, 7), round(lo, 7)] for lo, la in reg["geometry"]["coordinates"][0]]))
+        return dict(rounds=out, W=W, H=H, geometry="none" if self.geo is None else "stand-in" if self.stand_in else "real")
+
+    # ------------------------------------------------------------- one clip for the browser
+    def bundle(self, event_id, width=1280, quality=74, roads_within_m=700):
+        """Everything the browser player needs for one clip, JSON-ready: JPEG frames (base64), boxes per track,
+        track rows with positions, road status and 90 % regions, viewshed, roads near the camera, metadata."""
+        import base64
+        e = self.events[event_id]; cam = e["device_serial"]; rec = self.cameras.get(cam, {})
+        n = self.n_frames(event_id)
+        frames, cap = [], cv2.VideoCapture(os.path.join(self.data_dir, e["video"]))
+        h = int(round(width * H / W))
+        for _ in range(n):
+            ok, img = cap.read()
+            if not ok:
+                break
+            ok, buf = cv2.imencode(".jpg", cv2.resize(img, (width, h), interpolation=cv2.INTER_AREA),
+                                   [cv2.IMWRITE_JPEG_QUALITY, quality])
+            frames.append("data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode())
+        cap.release()
+
+        def num(v, nd=2):
+            v = _num(v)
+            return round(v, nd) if math.isfinite(v) else None
+
+        boxes = defaultdict(dict)                    # track -> frame -> [x1, y1, x2, y2]
+        loose = defaultdict(list)                    # frame -> boxes without a track
+        for (eid, f), rs in self.boxes_at.items():
+            if eid != event_id:
+                continue
+            for r in rs:
+                fu, fv = _num(r["foot_u"]), _num(r["foot_v"])
+                tid = self.track_of_box.get((eid, f, round(fu, 1), round(fv, 1)))
+                xy = [num(r[k], 1) for k in ("x1", "y1", "x2", "y2")]
+                (boxes[tid].__setitem__(f, xy) if tid else loose[f].append(xy))
+        dropped = defaultdict(list)
+        for (eid, f), rs in self.dropped_at.items():
+            if eid == event_id:
+                for r in rs:
+                    dropped[f].append(dict(b=[num(r[k], 1) for k in ("x1", "y1", "x2", "y2")], why=r.get("reason", "")))
+        tracks = []
+        trs = self.tracks.get(event_id, {})
+        for tid in sorted(trs, key=lambda t: trs[t][0]["frame_index"]):
+            rows = []
+            for r in trs[tid]:
+                f = r["frame_index"]
+                rs_ = self.road_status(cam, r)
+                reg = self.ellipses.get((event_id, tid, f))
+                rows.append(dict(
+                    f=f, lat=num(r["lat"], 7), lon=num(r["lon"], 7), d=num(r["dist_m"]), sp=num(r["speed_mps"]),
+                    hd=num(r["heading_deg"], 1), fu=num(r["foot_u"], 1), fv=num(r["foot_v"], 1), sc=num(r["score"]),
+                    st=str(r.get("static")) == "True",
+                    box=boxes.get(tid, {}).get(f),
+                    road=None if not rs_ else dict(d=num(rs_["dist_m"], 1), c=num(rs_["closing_mps"]), name=rs_["road"],
+                                                   ll=[round(v, 7) for v in rs_["road_latlon"]], alert=bool(rs_["alert"])),
+                    reg=None if not reg else dict(
+                        ring=[[round(la, 7), round(lo, 7)] for lo, la in reg["geometry"]["coordinates"][0]],
+                        lo=reg["properties"].get("dist_lo_m"), hi=reg["properties"].get("dist_hi_m"))))
+            tracks.append(dict(id=tid, label=short(tid), color=self.track_color[tid], rows=rows))
+        c = self.cam_pos[cam]
+        vs = self.viewshed(cam)
+        hd = math.radians(rec.get("camera_heading_deg", 0) - 38)      # labels off-axis, away from the deer
+        labels = []
+        for r in vs:
+            la, lo = crs_to_wgs84(c["E"] + r * math.sin(hd), c["N"] + r * math.cos(hd), SWEREF)
+            labels.append(dict(r=r, ll=[float(la), float(lo)]))
+        roads = []
+        if self.roads:
+            for ln in self.roads["lines"]:
+                if np.min(np.hypot(ln["EN"][:, 0] - c["E"], ln["EN"][:, 1] - c["N"])) <= roads_within_m:
+                    roads.append(dict(name=ln["name"], ll=[[round(a, 7), round(b, 7)] for a, b in ln["latlon"]]))
+        night = next((rs[0].get("night") == "True" for (eid, _), rs in self.boxes_at.items() if eid == event_id and rs), None)
+        return dict(
+            event_id=event_id, camera=cam, site=rec.get("site", "").replace("sattra_gard_", "").replace("_", " "),
+            heading=rec.get("camera_heading_deg"), time_local=e.get("event_time_local", ""), night=night,
+            n=len(frames) or n, fps=FPS, gap=MAX_GAP_FRAMES, W=W, H=H, frames=frames,
+            loose={str(k): v for k, v in loose.items()}, dropped={str(k): v for k, v in dropped.items()},
+            tracks=tracks, cam=dict(lat=c["lat"], lon=c["lon"], fitted=c["fitted"],
+                                    rec=[rec.get("camera_lat"), rec.get("camera_lon")]),
+            viewshed={str(r): [[round(a, 7), round(b, 7)] for a, b in p] for r, p in vs.items()}, range_labels=labels,
+            roads=roads, alert_m=ALERT_M, approach=APPROACH_MPS,
+            geometry="none" if self.geo is None else "stand-in" if self.stand_in else "real",
+            boxes_source=self.boxes_source.split(":")[0], has_regions=bool(self.ellipses))
 
     # ------------------------------------------------------------------- roads
     def _load_roads(self, path):
