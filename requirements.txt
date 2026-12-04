@@ -1,4 +1,5 @@
 numpy
+scipy
 opencv-python
 matplotlib
 pyproj
@@ -6,6 +7,5 @@ requests
 streamlit
 streamlit-folium
 folium
-# detection (pick one):
-megadetector        # python -m megadetector.detection.run_detector_batch MDV5A <images> detections.json
-# PytorchWildlife   # alternative (MegaDetector v6)
+# only for the backup dunes dataset (Flox clips already come with boxes):
+# megadetector
