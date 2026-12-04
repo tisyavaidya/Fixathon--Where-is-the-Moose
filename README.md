@@ -42,8 +42,17 @@ python scripts/uncertainty.py --tracks results/tracks.csv --data data/flox_chall
 ```
 `--geo` is the geometry team's `geo.py`. It must define `pixel_to_latlon(camera, u, v) -> (lat, lon)`
 and may define `camera_latlon(camera)` for the fitted camera position. Until it exists,
-`tests/stand_in_geo.py` (assumed camera heights and tilts) lets steps 5 and 6 run for testing.
-Never report numbers made with it.
+`tests/stand_in_geo.py` lets steps 5 and 6 run for testing. It uses Flox's lens and height answers
+below; tilt is still a guess. Never report numbers made with it.
+
+## Camera facts from Flox
+- **Field of view:** 110°. Taken across the 1920 px width with an equidistant fisheye, that is f ≈ 1000 px.
+- **Mounting height:** 6–8 ft, about 1.8–2.4 m.
+- **Position:** set with a phone / Google Maps, so expect a few metres of error.
+- **Black border:** the camera's shell, not the lens circle.
+- **Boxes:** drawn on the device, so not every frame has one, but they cover the animals precisely.
+  That makes the bottom edge a good foot point.
+- **No overlap between cameras.** No two cameras see the same ground, so no cross-camera check is possible.
 
 ## How it works
 - **Cleaning:** boxes are dropped for a score under 0.5, for a foot point outside the fisheye image
@@ -57,17 +66,25 @@ Never report numbers made with it.
   - boxes arrive only every 3–4 frames, so the gates scale with the time gap;
   - tracks shorter than 3 boxes are dropped;
   - speed and heading come from positions smoothed over 3 boxes.
-- **Uncertainty:** errors of ±3 px on the foot, ±5° heading, ±20% height and ±2° tilt are added
-  around any `pixel_to_latlon`. The 90% region uses percentiles along and across the viewing ray,
+- **Uncertainty:** errors of ±3 px on the foot, ±5° heading, ±10% height (6–8 ft) and ±2° tilt are
+  added around any `pixel_to_latlon`. All are adjustable. The 90% region uses percentiles along and across the viewing ray,
   not a covariance ellipse, because near the horizon the spread along the ray is heavy-tailed.
 
 ## Results on the real clips
 - 517 of 534 boxes are kept. 17 are dropped for scores under 0.5, all from camera 067.
 - Night clips: 4 of 8 for 013 and 4 of 6 for 067, matching Flox's README.
 - 37 tracks in pixels. The six-deer clip gives 7: 4 full-length, and one deer split by a gap.
-- **Tilt decides the far-field error.** With a stand-in camera and ±2° tilt uncertainty, every deer
-  beyond 25 m has an open-ended region along its viewing ray. With ±0.5° it is about ±4 m at
-  10–25 m and ±18 m at 25–50 m. So the camera fit has to pin tilt to about half a degree.
+- **Tilt decides the far-field error.** These numbers use the stand-in camera (Flox's lens and
+  height, guessed tilt), with the 90% region half-width along the viewing ray:
+
+  | tilt uncertainty | 0–10 m | 10–25 m | 25–50 m |
+  |---|---|---|---|
+  | ±2° | ±2.3 m | ±6.0 m | ±48 m (78% open-ended) |
+  | ±1° | ±1.6 m | ±3.3 m | ±16 m |
+  | ±0.5° | ±1.4 m | ±2.5 m | ±8.5 m |
+
+  Across the ray it is about ±1–4 m. The field deer stand about 20–46 m away, so the camera fit has
+  to pin tilt to about 1° or better. The tree line works as a horizon reference.
 
 ## Credits
 Clips, camera positions and boxes: Flox. Satellite imagery for picking landmarks: Esri World Imagery.

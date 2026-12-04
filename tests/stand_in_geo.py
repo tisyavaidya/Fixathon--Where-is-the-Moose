@@ -1,6 +1,8 @@
 """STAND-IN geo.py so the tracking/uncertainty scripts can be tried before the real geometry exists.
-Assumed (not measured!) cameras: equidistant fisheye f = 560 px, centre of the 1920x1080 frame,
-recorded position and heading, guessed height and tilt. Never report numbers made with this.
+Cameras from Flox's answers where we have them: 110 deg field of view (equidistant fisheye, taken
+across the 1920 px width -> f = 960 / rad(55) ~ 1000 px), mounted 6-8 ft high (~2.1 m), GPS position
+set with a phone / Google Maps, recorded heading. Tilt is a GUESS (field camera: tree line at row ~350
+-> ~11 deg down). Never report numbers made with this.
 
     python scripts/uncertainty.py --tracks results/tracks.csv --data data/flox_challenge_a_pixel_to_gps \
         --geo tests/stand_in_geo.py --out /tmp/uncertainty_test
@@ -10,11 +12,11 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from tracking.geo import wgs84_to_crs, crs_to_wgs84
 
-F, CX, CY = 560.0, 960.0, 540.0
-CAMS = {  # serial: (lat, lon, heading deg, height m, tilt down deg)  - height/tilt are GUESSES
-    "EDGE-001-000068": (59.412076, 17.466778, 90, 1.1, 19),
-    "EDGE-001-000013": (59.406689, 17.467525, 174, 0.8, 12),
-    "EDGE-001-000067": (59.407008, 17.467650, 178, 0.9, 10),
+F, CX, CY = 960.0 / __import__("math").radians(55), 960.0, 540.0
+CAMS = {  # serial: (lat, lon, heading deg, height m, tilt down deg)  - tilt is a GUESS
+    "EDGE-001-000068": (59.412076, 17.466778, 90, 2.1, 11),
+    "EDGE-001-000013": (59.406689, 17.467525, 174, 2.1, 15),
+    "EDGE-001-000067": (59.407008, 17.467650, 178, 2.1, 15),
 }
 
 

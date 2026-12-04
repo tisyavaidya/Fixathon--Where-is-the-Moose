@@ -7,8 +7,8 @@ show on the map (small near the camera, large far away).
 
 Works with ANY pixel_to_latlon(camera, u, v): the errors are applied around it -
   pixel    u, v += N(0, sigma_px)                                   (default 3 px)
-  tilt     v += f * N(0, sigma_tilt)   (pixels per radian, from lens.json, default 560)
-  height   ground offset from the camera scaled by (1 + N(0, sigma_height))   (flat ground: exact)
+  tilt     v += f * N(0, sigma_tilt)   (pixels per radian, from lens.json, default 1000 = 110 deg over 1920 px)
+  height   ground offset from the camera scaled by (1 + N(0, sigma_height))   (default 10%: 6-8 ft)
   heading  ground offset rotated about the camera by N(0, sigma_heading)      (exact)
 Outputs: uncertainty.csv (one row per foot point: 90% range along the viewing ray, half-width
 across it, share of samples above the horizon, 'far_tail' flag) and ellipses.geojson (the 90%
@@ -23,9 +23,11 @@ from tracking.geo import wgs84_to_crs, crs_to_wgs84
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--tracks", required=True); ap.add_argument("--data", required=True); ap.add_argument("--geo", required=True)
-ap.add_argument("--lens"); ap.add_argument("--f_px", type=float, default=560.0)
+ap.add_argument("--lens"); ap.add_argument("--f_px", type=float, default=1000.0,
+                help="pixels per radian; Flox: 110 deg field of view over 1920 px -> ~1000")
 ap.add_argument("--n", type=int, default=200); ap.add_argument("--sigma_px", type=float, default=3.0)
-ap.add_argument("--sigma_heading_deg", type=float, default=5.0); ap.add_argument("--sigma_height", type=float, default=0.20)
+ap.add_argument("--sigma_heading_deg", type=float, default=5.0)
+ap.add_argument("--sigma_height", type=float, default=0.10, help="Flox: mounted 6-8 ft (1.8-2.4 m) -> about +-10%%")
 ap.add_argument("--sigma_tilt_deg", type=float, default=2.0); ap.add_argument("--level", type=float, default=0.90)
 ap.add_argument("--out", default="results/uncertainty"); ap.add_argument("--seed", type=int, default=0)
 a = ap.parse_args()
