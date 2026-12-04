@@ -11,7 +11,7 @@ image (otherwise we cannot tell which box is which - skipped, not guessed).
 The gap combines both cameras' errors (if independent and similar, one camera's
 error is about gap / sqrt(2)). Reported by distance band from camera A.
 """
-import argparse, csv, json, math, os, sys
+import argparse, bisect, csv, json, os, sys
 from collections import defaultdict
 from datetime import datetime
 import numpy as np
@@ -35,28 +35,31 @@ def ts(s):
 
 def load(folder):
     per_img = defaultdict(list)
-    for r in csv.DictReader(open(os.path.join(folder, "animals.csv"))):
-        if r["reliable"] == "True" and ts(r["timestamp"]) is not None:
-            per_img[r["image_id"]].append(r)
+    with open(os.path.join(folder, "animals.csv"), newline="") as f:
+        for r in csv.DictReader(f):
+            r["t"] = ts(r["timestamp"])           # parse once
+            if r["reliable"] == "True" and r["t"] is not None:
+                per_img[r["image_id"]].append(r)
     singles = [rs[0] for rs in per_img.values() if len(rs) == 1]
     return singles, sum(len(rs) > 1 for rs in per_img.values())
 
 
 A, a_multi = load(a.a); B, b_multi = load(a.b)
-B_sorted = sorted(B, key=lambda r: ts(r["timestamp"]))
+B_sorted = sorted(B, key=lambda r: r["t"])
+B_t = [r["t"] for r in B_sorted]
 pairs, used = [], set()
-for ra in sorted(A, key=lambda r: ts(r["timestamp"])):
-    t = ts(ra["timestamp"])
-    cands = [rb for rb in B_sorted if rb["image_id"] not in used and rb["species"] == ra["species"]
-             and abs(ts(rb["timestamp"]) - t) <= a.max_dt]
+for ra in sorted(A, key=lambda r: r["t"]):
+    t = ra["t"]
+    lo, hi = bisect.bisect_left(B_t, t - a.max_dt), bisect.bisect_right(B_t, t + a.max_dt)   # time window only
+    cands = [rb for rb in B_sorted[lo:hi] if rb["image_id"] not in used and rb["species"] == ra["species"]]
     if not cands:
         continue
-    rb = min(cands, key=lambda r: abs(ts(r["timestamp"]) - t))      # nearest in TIME, never in space
+    rb = min(cands, key=lambda r: abs(r["t"] - t))      # nearest in TIME, never in space
     used.add(rb["image_id"])
     ua = np.array(wgs84_to_crs(float(ra["lat"]), float(ra["lon"]), "EPSG:32631"))
     ub = np.array(wgs84_to_crs(float(rb["lat"]), float(rb["lon"]), "EPSG:32631"))
     pairs.append(dict(image_a=ra["image_id"], image_b=rb["image_id"], species=ra["species"],
-                      dt_s=round(ts(rb["timestamp"]) - t, 2), dist_a_m=float(ra["dist_m"]), dist_b_m=float(rb["dist_m"]),
+                      dt_s=round(rb["t"] - t, 2), dist_a_m=float(ra["dist_m"]), dist_b_m=float(rb["dist_m"]),
                       band=ra.get("dist_band", ""), gap_m=round(float(np.linalg.norm(ua - ub)), 2)))
 
 with open(os.path.join(out, "paired.csv"), "w", newline="") as f:

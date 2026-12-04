@@ -22,6 +22,42 @@ def _rows(path):
         return list(csv.DictReader(f))
 
 
+_AMBIGUOUS = object()
+
+
+def _parts(path):
+    return path.replace("\\", "/").strip("/").split("/")
+
+
+def _suffix_index(items):
+    """(path, value) pairs -> {path suffix: value}, for every trailing run of path components
+    ("a/b/IMG_1.JPG", "b/IMG_1.JPG", "IMG_1.JPG"). A suffix shared by different values is marked
+    ambiguous: camera traps reuse file names (IMG_0001.JPG) across cameras and cards."""
+    idx = {}
+    for path, val in items:
+        parts = _parts(path)
+        for i in range(len(parts)):
+            k = "/".join(parts[i:])
+            idx[k] = val if idx.get(k, val) == val else _AMBIGUOUS
+    return idx
+
+
+def _lookup(idx, path):
+    """Longest unambiguous suffix match of `path` in a _suffix_index, else None."""
+    parts = _parts(path)
+    for i in range(len(parts)):
+        v = idx.get("/".join(parts[i:]))
+        if v is _AMBIGUOUS:
+            return None              # shorter suffixes can only be more ambiguous
+        if v is not None:
+            return v
+    return None
+
+
+def _media_path(m):
+    return m.get("filePath") or m.get("fileName") or ""
+
+
 def _f(x):
     try:
         return float(x)
@@ -77,9 +113,10 @@ class CamtrapPackage:
             cand = os.path.join(self.root, p)
             if os.path.exists(cand):
                 return cand
-        if self._index is None:      # fall back to searching by file name
-            self._index = {os.path.basename(f): f for f in glob.glob(os.path.join(self.root, "**", "*.*"), recursive=True)}
-        return self._index.get(m.get("fileName") or os.path.basename(p))
+        if self._index is None:      # fall back to searching the package by path suffix
+            self._index = _suffix_index((os.path.relpath(f, self.root), f)
+                                        for f in glob.glob(os.path.join(self.root, "**", "*.*"), recursive=True))
+        return _lookup(self._index, p) or (_lookup(self._index, m["fileName"]) if m.get("fileName") else None)
 
     def media_for(self, dep_id):
         ms = [m for m in self.media.values() if m["deploymentID"] == dep_id]
@@ -121,28 +158,36 @@ class CamtrapPackage:
         return out
 
 
-def load_megadetector(json_path, package: CamtrapPackage, min_conf=0.5):
+def load_megadetector(json_path, package: CamtrapPackage, min_conf=0.5, deployment=None):
     """MegaDetector batch output -> {mediaID: [(x1,y1,x2,y2,'animal',conf)]} in pixels.
-    Matches images by file name; boxes are relative [x, y, w, h]."""
+    Matches images by path (longest unambiguous suffix); boxes are relative [x, y, w, h].
+    deployment: keep only that camera's images. Image size is read once per deployment
+    (one camera writes one size), and only for images that have a box to keep."""
     import cv2
-    d = json.load(open(json_path))
+    with open(json_path) as f:
+        d = json.load(f)
     cats = d.get("detection_categories", {"1": "animal", "2": "person", "3": "vehicle"})
-    by_name = {}
-    for mid, m in package.media.items():
-        by_name[m.get("fileName") or os.path.basename(m.get("filePath", ""))] = mid
+    by_path = _suffix_index((_media_path(m), mid) for mid, m in package.media.items()
+                            if deployment is None or m["deploymentID"] == deployment)
+    sizes = {}
     out = defaultdict(list)
     for im in d.get("images", []):
-        mid = by_name.get(os.path.basename(im["file"]))
+        dets = [det for det in im.get("detections") or []
+                if cats.get(str(det["category"])) == "animal" and det["conf"] >= min_conf]
+        if not dets:
+            continue
+        mid = _lookup(by_path, im["file"])
         if mid is None:
             continue
-        path = package.image_path(mid)
-        img = cv2.imread(path) if path else None
-        if img is None:
-            continue
-        H, W = img.shape[:2]
-        for det in im.get("detections") or []:
-            if cats.get(str(det["category"])) != "animal" or det["conf"] < min_conf:
+        dep = package.media[mid]["deploymentID"]
+        if dep not in sizes:
+            path = package.image_path(mid)
+            img = cv2.imread(path) if path else None
+            if img is None:
                 continue
+            sizes[dep] = img.shape[:2]
+        H, W = sizes[dep]
+        for det in dets:
             x, y, w, h = det["bbox"]
             out[mid].append((x * W, y * H, (x + w) * W, (y + h) * H, "animal", float(det["conf"])))
     return out

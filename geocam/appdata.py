@@ -1,42 +1,57 @@
 """Data helpers for the Streamlit app (kept separate so they can be tested without Streamlit)."""
 from __future__ import annotations
-import csv, json, math, os
+import csv, json, os
 import numpy as np, cv2
 from .calib import GroundCalib
 from .camtrap import CamtrapPackage
 from .geo import crs_to_wgs84
 
 
+def _json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def _csv(path):
+    with open(path, newline="") as f:
+        return list(csv.DictReader(f))
+
+
 class CameraResult:
     def __init__(self, folder):
         self.folder = folder
-        self.cam = json.load(open(os.path.join(folder, "camera.json")))
-        self.summary = json.load(open(os.path.join(folder, "summary.json")))
+        self.cam = _json(os.path.join(folder, "camera.json"))
+        self.summary = _json(os.path.join(folder, "summary.json"))
         self.calib = GroundCalib.from_json(os.path.join(folder, "calib_fitted.json"))
         p = os.path.join(folder, "animals.csv")
-        self.animals = list(csv.DictReader(open(p))) if os.path.getsize(p) else []
+        self.animals = _csv(p) if os.path.getsize(p) else []
         p = os.path.join(folder, "accuracy.csv")
-        self.accuracy = list(csv.DictReader(open(p))) if os.path.exists(p) else []
+        self.accuracy = _csv(p) if os.path.exists(p) else []
         self.pkg = CamtrapPackage(self.cam["package"])
         p = os.path.join(folder, "paired_summary.json")
-        self.paired = json.load(open(p)) if os.path.exists(p) else None
+        self.paired = _json(p) if os.path.exists(p) else None
+        self._by_image, self._by_burst = {}, {}            # built once: the app looks rows up on every rerun
+        for r in self.animals:
+            self._by_image.setdefault(r["image_id"], []).append(r)
+            self._by_burst.setdefault(r["burst_id"], []).append(r)
+        for rs in self._by_burst.values():
+            rs.sort(key=lambda r: r["timestamp"])
 
     @property
     def images(self):
-        seen, out = set(), []
-        for r in self.animals:
-            if r["image_id"] not in seen:
-                seen.add(r["image_id"]); out.append(r["image_id"])
-        return out
+        return list(self._by_image)                         # insertion order = first appearance
 
     def rows_for(self, image_id):
-        return [r for r in self.animals if r["image_id"] == image_id]
+        return self._by_image.get(image_id, [])
 
     def burst_rows(self, burst_id):
-        return sorted((r for r in self.animals if r["burst_id"] == burst_id), key=lambda r: r["timestamp"])
+        return self._by_burst.get(burst_id, [])
 
     def annotated_image(self, image_id):
-        img = cv2.imread(self.pkg.image_path(image_id))
+        path = self.pkg.image_path(image_id)
+        img = cv2.imread(path) if path else None
+        if img is None:
+            return None
         for r in self.rows_for(image_id):
             x1, y1, x2, y2 = (int(float(r[k])) for k in ("x1", "y1", "x2", "y2"))
             ok = r["reliable"] == "True"
@@ -62,19 +77,7 @@ class CameraResult:
         """Lat/lon polygon of the ground the camera sees, out to reach_m."""
         W, H = self.cam["img_size"]
         c = self.calib.camera_position[:2] if self.calib.R is not None else np.array([self.cam["camE"], self.cam["camN"]])
-        pts = [self.to_latlon(*c)]
-        for u in (0, W - 1):
-            far = None
-            for v in range(H - 1, 0, -3):
-                if not self.calib.is_below_horizon([u, v])[0]:
-                    break
-                E, N = self.calib.img_to_map([u, v])[0]
-                if math.hypot(E - c[0], N - c[1]) > reach_m:
-                    break
-                far = (E, N)
-            if far:
-                pts.append(self.to_latlon(*far))
-        return pts
+        return [self.to_latlon(*p) for p in [c, *self.calib.edge_footprint(c, W, H, reach_m, step=3)]]
 
     def accuracy_table(self):
         out = {}

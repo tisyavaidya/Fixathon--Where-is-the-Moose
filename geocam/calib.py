@@ -151,9 +151,26 @@ class GroundCalib:
         """Pixels above the horizon map 'behind' the camera -> invalid."""
         uv = np.atleast_2d(np.asarray(uv, float))
         w = (np.c_[uv, np.ones(len(uv))] @ self.H.T)[:, 2]
-        # sign of w for the calibration points defines the valid side
-        w0 = (np.c_[self.pairs[0], np.ones(len(self.pairs[0]))] @ self.H.T)[:, 2]
-        return np.sign(w) == np.sign(np.median(w0))
+        if getattr(self, "_valid_sign", None) is None:
+            # sign of w for the calibration points defines the valid side (H and pairs never change)
+            w0 = (np.c_[self.pairs[0], np.ones(len(self.pairs[0]))] @ self.H.T)[:, 2]
+            self._valid_sign = np.sign(np.median(w0))
+        return np.sign(w) == self._valid_sign
+
+    def edge_footprint(self, cam_xy, width, height, reach_m, step=3):
+        """Map points (E, N) where the left and right image edges stop seeing ground: walking up
+        each edge from the bottom row, the last pixel that is below the horizon and within
+        reach_m of cam_xy. Up to two points (an edge with no valid pixel is left out)."""
+        vs = np.arange(height - 1, 0, -step)
+        out = []
+        for u in (0, width - 1):
+            uv = np.c_[np.full(len(vs), u, float), vs]
+            EN = self.img_to_map(uv)
+            good = self.is_below_horizon(uv) & (np.hypot(EN[:, 0] - cam_xy[0], EN[:, 1] - cam_xy[1]) <= reach_m)
+            stop = len(good) if good.all() else int(np.argmin(good))     # first pixel that fails
+            if stop > 0:
+                out.append(tuple(EN[stop - 1]))
+        return out
 
     def reprojection_errors(self) -> np.ndarray:
         cam, mp = self.pairs

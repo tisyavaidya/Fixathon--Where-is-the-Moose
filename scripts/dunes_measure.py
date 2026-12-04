@@ -8,7 +8,7 @@ Inputs
   calib/<cam>.json  from click_calib.py (camera pixels <-> ortho map coordinates)
   data/ortho_cam1.* from fetch_pdok.py (png, pgw, crs.json)
 Outputs (shared contract: image_id = mediaID, pixels in original size,
-         ground = metres east/north of the camera in UTM 31N)
+         ground = metres east/north of the FITTED camera in UTM 31N)
   animals.csv     one row per animal box: position, distance, height, uncertainty, size check, burst heading/speed
   accuracy.csv    leave-one-out landmark error per method, and 2-landmark calibration error
   summary.json    headline numbers for the video
@@ -51,7 +51,6 @@ first = next(p for p in (pkg.image_path(m["mediaID"]) for m in media) if p)
 H_, W_ = cv2.imread(first).shape[:2]
 K = K_from_fov(W_, H_, hfov)
 camE, camN = wgs84_to_crs(info["lat"], info["lon"], crs)                 # camera in ortho CRS
-camU = np.array(wgs84_to_crs(info["lat"], info["lon"], "EPSG:32631"))     # camera in UTM 31N
 D = np.array([a.k1, 0, 0, 0], float)
 
 
@@ -82,6 +81,17 @@ def fit(method, idx):
     return GroundCalib.fit(cam_px[idx], map_xy[idx], img_size=(W_, H_)).set_intrinsics(K)
 
 
+model = a.model or ("known" if height else "pnp")
+calib = fit(model, np.arange(n))
+fitE, fitN = calib.camera_position[:2]               # fitted camera (the deployment GPS can be metres off)
+camU = np.array(wgs84_to_crs(*crs_to_wgs84(fitE, fitN, crs), "EPSG:32631"))     # ... in UTM 31N
+print(f"fitted camera is {math.hypot(fitE - camE, fitN - camN):.2f} m from the deployment record")
+
+
+def cam_dist(xy):
+    return float(math.hypot(xy[0] - fitE, xy[1] - fitN))
+
+
 # ------------------------------------------------------------ accuracy
 acc = []
 minpts = {"known": 2, "known_fixedpos": 2, "pnp": 5, "homography": 5}
@@ -98,16 +108,20 @@ for method in ["known", "known_fixedpos", "pnp", "homography"]:
         except Exception:
             e = float("nan")
         acc.append(dict(method=method, test="leave_one_out", n_calib=n - 1, landmark=i,
-                        landmark_dist_m=float(math.hypot(*(map_xy[i] - (camE, camN)))), error_m=e))
+                        landmark_dist_m=cam_dist(map_xy[i]), error_m=e))
 for meth in (["known", "known_fixedpos"] if height and n >= 3 else []):   # "limited manual calibration"
     for pair in itertools.combinations(range(n), 2):
-        c = fit(meth, np.array(pair))
-        for i in set(range(n)) - set(pair):
+        try:
+            c = fit(meth, np.array(pair))
+        except Exception:
+            c = None
+        for i in sorted(set(range(n)) - set(pair)):
+            e = float(np.linalg.norm(c.img_to_map(cam_px[i])[0] - map_xy[i])) if c is not None else float("nan")
             acc.append(dict(method=meth, test="two_landmarks", n_calib=2, landmark=i,
-                            landmark_dist_m=float(math.hypot(*(map_xy[i] - (camE, camN)))),
-                            error_m=float(np.linalg.norm(c.img_to_map(cam_px[i])[0] - map_xy[i]))))
-with open(os.path.join(a.out, "accuracy.csv"), "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(acc[0].keys())); w.writeheader(); w.writerows(acc)
+                            landmark_dist_m=cam_dist(map_xy[i]), error_m=e))
+with open(os.path.join(a.out, "accuracy.csv"), "w", newline="") as f:      # header even when too few landmarks
+    w = csv.DictWriter(f, fieldnames=["method", "test", "n_calib", "landmark", "landmark_dist_m", "error_m"])
+    w.writeheader(); w.writerows(acc)
 
 
 BANDS = [(0, 5), (5, 10), (10, 15), (15, 1e9)]
@@ -132,8 +146,6 @@ def med(method, test):
     return (float(np.median(v)), len(v)) if v else (None, 0)
 
 
-model = a.model or ("known" if height else "pnp")
-calib = fit(model, np.arange(n))
 summ = dict(deployment=a.deployment, model=model, hfov_deg=hfov, camera_height_m=height, n_landmarks=n,
             loo_median_m={m: med(m, "leave_one_out")[0] for m in ["known", "known_fixedpos", "pnp", "homography"]},
             loo_by_band_median_n={m: by_band(m, "leave_one_out") for m in ["known", "pnp", "homography"]},
@@ -156,7 +168,7 @@ if a.boxes == "expert":
     if not any(m["mediaID"] in boxes for m in media):
         sys.exit("this package has no expert bounding boxes for this camera - run MegaDetector and use --boxes md")
 else:
-    boxes = load_megadetector(a.md_json, pkg, a.md_conf)
+    boxes = load_megadetector(a.md_json, pkg, a.md_conf, deployment=a.deployment)
 species_of = pkg.species_by_event()
 event_of = pkg.event_of_media()
 rows = []
@@ -164,7 +176,7 @@ for m in media:
     mid = m["mediaID"]
     for (x1, y1, x2, y2, sp, conf) in boxes.get(mid, []):
         if sp in ("animal", "", None):
-            sp = species_of.get(event_of.get(mid, ""), species_of.get(mid, "animal"))
+            sp = species_of.get(mid) or species_of.get(event_of.get(mid, ""), "animal")   # photo label beats burst label
         if sp == "Homo sapiens":
             continue
         b = (x1, y1, x2, y2)
@@ -181,7 +193,7 @@ for m in media:
         sig = float(math.sqrt(max(np.linalg.eigvalsh(cov))))
         h = height_from_pose(calib, b, foot_uv=uv, top_uv=top)
         lo_hi = ANIMAL_HEIGHT_M.get(sp)
-        chk = "" if not lo_hi else ("ok" if lo_hi[0] * 0.8 <= h <= lo_hi[1] * 1.2 else ("too_small" if h < lo_hi[0] else "too_large"))
+        chk = "" if not lo_hi or not math.isfinite(h) else ("ok" if lo_hi[0] * 0.8 <= h <= lo_hi[1] * 1.2 else ("too_small" if h < lo_hi[0] else "too_large"))
         rows.append(dict(image_id=mid, deployment=a.deployment, file=m.get("fileName", ""), timestamp=m.get("timestamp", ""),
                          burst_id=event_of.get(mid, ""), species=sp, conf=round(conf, 3),
                          x1=round(x1, 1), y1=round(y1, 1), x2=round(x2, 1), y2=round(y2, 1),

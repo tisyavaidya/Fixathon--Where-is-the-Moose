@@ -4,9 +4,41 @@ Track 1 (Flox), Alternative A. We turn an ordinary trail camera into a measuring
 instrument. From one photo we put the animal on an aerial map and report its distance,
 size and direction of travel. No model training: a pretrained detector plus geometry.
 
-**Data:** Amsterdam Water Supply Dunes camera-trap pilots (Camtrap DP, Zenodo
+**Main data:** Flox's edge-camera clips from Sättra Gård (`flox_challenge_a_pixel_to_gps`, 20 clips, three cameras).
+**Backup data:** Amsterdam Water Supply Dunes camera-trap pilots (Camtrap DP, Zenodo
 [10671148](https://zenodo.org/records/10671148), CC BY 4.0), with free Dutch aerial photos
-from PDOK Luchtfoto (CC BY 4.0).
+from PDOK Luchtfoto (CC BY 4.0). The pipeline below is for this backup.
+
+## App (Flox clips)
+```
+pip install -r requirements.txt
+# put flox_challenge_a_pixel_to_gps/ in data/ (kept out of git)
+python scripts/fetch_roads.py          # OpenStreetMap roads -> data/roads.geojson, for the road alert
+python app/app.py                      # opens the Streamlit app in the browser
+```
+- **Left:** the clip frame with the edge-model boxes, foot points and track labels, plus a frame slider (60 frames, 2 fps) and Play.
+- **Right:** the aerial map, with
+  - the camera pin;
+  - the viewshed: the image circle projected onto the ground, shaded by range (10, 25 and 50 m);
+  - deer tracks with their 90 % regions;
+  - roads, and a road alert when a deer is within 50 m of a road and heading towards it.
+- **Below the frame and map:** distance, band, speed, heading and distance to the road for every deer, then the accuracy panel.
+
+The app reads the other tracks' files when they exist and says what is still missing:
+
+| From | File |
+|---|---|
+| Geometry | `geo.py` with `pixel_to_latlon(camera, u, v)` (optional `camera_latlon`), and `calib/lens.json` (`cx`, `cy`, `R`, `f`) |
+| Geometry | `results/accuracy.json` |
+| Tracks | `results/boxes_clean.csv`, `results/tracks.csv` |
+| Tracks | `results/uncertainty/ellipses.geojson` and `results/uncertainty/summary.json` |
+
+Until `geo.py` exists, the app uses `tests/stand_in_geo.py` and shows a STAND-IN banner. Its numbers are not results.
+Press **Reload teammates' files** in the sidebar after a push.
+The video plan and slides are in [docs/storyboard.md](docs/storyboard.md).
+The old dunes app is `app/app_dunes.py`.
+
+**Credits:** clips, camera positions and boxes: Flox. Aerial imagery: Esri World Imagery. Roads: © OpenStreetMap contributors (ODbL).
 
 ## Facts from the data paper that shape the method
 - **Camera height is known:** 30 cm (pilots 1–2); 30, 40 or 50 cm (pilot 3). Use it.
@@ -22,7 +54,7 @@ from PDOK Luchtfoto (CC BY 4.0).
   landmarks left out of the calibration (leave-one-out), plus a size check against known
   species heights.
 
-## Pipeline 
+## Backup pipeline (Amsterdam dunes)
 ```
 pip install -r requirements.txt
 
@@ -44,7 +76,7 @@ python scripts/dunes_measure.py --package data/pilot2 --deployment <deploymentID
     --calib calib/<cam>.json --ortho data/ortho_<cam> --boxes expert   # or: --boxes md --md_json data/detections.json
 
 # 6. App (C)
-streamlit run app/app.py -- --results results
+streamlit run app/app_dunes.py -- --results results
 ```
 
 **Shared contract:** `image_id` = `mediaID` from media.csv. Pixels are in the original image

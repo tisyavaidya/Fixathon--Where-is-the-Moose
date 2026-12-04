@@ -39,17 +39,19 @@ print(f"[sanity] GT ground point vs bbox bottom-centre: median {err:.1f} px "
 
 # video + GT detections + validation rows
 vw = cv2.VideoWriter(os.path.join(a.out, "cam.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 2, (W, H))
-dw = csv.writer(open(os.path.join(a.out, "dets_gt.csv"), "w", newline=""))
+df = open(os.path.join(a.out, "dets_gt.csv"), "w", newline="")
+dw = csv.writer(df)
 dw.writerow(["frame", "x1", "y1", "x2", "y2", "conf", "label"])
 vf = open(os.path.join(a.out, "val_wt.csv"), "w", newline="")
 vwr = csv.writer(vf)
 vwr.writerow(["id", "frame", "vid_idx", "person", "x1", "y1", "x2", "y2", "true_E", "true_N", "truth_source"])
-n = 0
-for vi, fid in enumerate(fids):
+n, vi = 0, -1
+for fid in fids:
     img = cv2.imread(frame_path(a.root, a.cam, fid))
     if img is None:
+        print(f"missing frame {fid} for camera {a.cam} - skipped")
         continue
-    vw.write(img)
+    vw.write(img); vi += 1             # vi = index of the frame IN THE VIDEO (missing frames are not written)
     for person, pid, views in ann[fid]:
         b = views.get(a.cam - 1)
         if b is None:
@@ -58,7 +60,7 @@ for vi, fid in enumerate(fids):
         dw.writerow([vi, *[f"{x:.1f}" for x in b], 1.0, "person"])
         vwr.writerow([n, fid, vi, person, *[f"{x:.1f}" for x in b], f"{E:.3f}", f"{N:.3f}", "wildtrack"])
         n += 1
-vw.release(); vf.close()
+vw.release(); vf.close(); df.close()
 
 # true camera
 C = cam.center_map

@@ -10,6 +10,7 @@ series (pure numpy, no pyproj needed).
 """
 from __future__ import annotations
 import math
+from functools import lru_cache
 import numpy as np
 
 # ---------------------------------------------------------------- world file
@@ -134,6 +135,13 @@ def to_wgs84(E, N, crs):
 _UTM_EPSG = {f"EPSG:{c}": z for z in range(28, 39) for c in (32600 + z, 25800 + z)}
 
 
+@lru_cache(maxsize=None)
+def _transformer(src: str, dst: str):
+    """pyproj Transformers are slow to build (CRS database lookup): build each pair once."""
+    from pyproj import Transformer          # e.g. Dutch RD New EPSG:28992
+    return Transformer.from_crs(src, dst, always_xy=True)
+
+
 def crs_to_wgs84(E, N, crs: str):
     """Map coords in `crs` (e.g. 'EPSG:25831', 'EPSG:28992', 'EPSG:3006', 'EPSG:2056') -> lat, lon."""
     crs = crs.upper()
@@ -143,8 +151,7 @@ def crs_to_wgs84(E, N, crs: str):
         return tm_to_wgs84(E, N, SWEREF99TM)
     if crs == "EPSG:2056":
         return lv95_to_wgs84(E, N)
-    from pyproj import Transformer          # e.g. Dutch RD New EPSG:28992
-    lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(E, N)
+    lon, lat = _transformer(crs, "EPSG:4326").transform(E, N)
     return lat, lon
 
 
@@ -154,5 +161,4 @@ def wgs84_to_crs(lat, lon, crs: str):
         return wgs84_to_tm(lat, lon, utm(_UTM_EPSG[crs]))
     if crs == "EPSG:3006":
         return wgs84_to_tm(lat, lon, SWEREF99TM)
-    from pyproj import Transformer
-    return Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(lon, lat)
+    return _transformer("EPSG:4326", crs).transform(lon, lat)

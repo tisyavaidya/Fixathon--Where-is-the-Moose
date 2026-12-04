@@ -75,19 +75,7 @@ gsd = abs(A[0, 0])
 
 def wedge_map(w, h, reach):
     """Ground footprint (map metres) of the left/right image edges out to `reach` m."""
-    pts = [tuple(cam_EN)]
-    for u in (0, w - 1):
-        far = None
-        for v in range(h - 1, 0, -4):
-            if not calib.is_below_horizon([u, v])[0]:
-                break
-            E, N = calib.img_to_map([u, v])[0]
-            if math.hypot(E - cam_EN[0], N - cam_EN[1]) > reach:
-                break
-            far = (E, N)
-        if far:
-            pts.append(far)
-    return np.array(pts)
+    return np.array([tuple(cam_EN), *calib.edge_footprint(cam_EN, w, h, reach, step=4)])
 
 
 _w, _h = calib.img_size
@@ -116,7 +104,8 @@ mh = H
 mw = int(mh * crop.shape[1] / crop.shape[0])
 writer = cv2.VideoWriter(a.out, cv2.VideoWriter_fourcc(*"mp4v"), fps / a.stride, (W + mw, H))
 tracker = MapTracker()
-out = csv.writer(open(a.csv, "w", newline=""))
+out_f = open(a.csv, "w", newline="")
+out = csv.writer(out_f)
 out.writerow(["frame", "t", "track", "x1", "y1", "x2", "y2", "label", "conf", "E", "N", "lat", "lon",
               "sigma_m", "ground_dist_m", "height_m", "size_check", "speed_mps", "heading_deg"])
 wedge = None
@@ -140,13 +129,13 @@ while True:
         dets.append((m["E"], m["N"], m["cov"])); meas.append((b, conf, lab, m))
     tracks = tracker.step(t, dets)
     # draw camera view
-    for b, conf, lab, m in meas:
+    for j, (b, conf, lab, m) in enumerate(meas):
         p1, p2 = (int(b[0]), int(b[1])), (int(b[2]), int(b[3]))
         cv2.rectangle(img, p1, p2, (0, 220, 255), 2)
         cv2.circle(img, (int((b[0] + b[2]) / 2), int(b[3])), 5, (0, 0, 255), -1)
         txt = f"{m.get('ground_dist_m', float('nan')):.1f}m h{m.get('height_m', float('nan')):.2f}"
         cv2.putText(img, txt, (p1[0], max(p1[1] - 6, 20)), 0, 0.55, (0, 220, 255), 2)
-        tid = min(tracks, key=lambda tr: math.hypot(tr.x[0] - m["E"], tr.x[1] - m["N"])) if tracks else None
+        tid = tracker.assigned.get(j)          # the track this detection actually updated (dets and meas share indices)
         out.writerow([i, f"{t:.2f}", tid.id if tid else "", *[f"{v:.1f}" for v in b], lab, f"{conf:.2f}",
                       f"{m['E']:.2f}", f"{m['N']:.2f}", f"{m['lat']:.7f}", f"{m['lon']:.7f}", f"{m['sigma_m']:.2f}",
                       f"{m.get('ground_dist_m', float('nan')):.2f}", f"{m.get('height_m', float('nan')):.2f}",
@@ -171,5 +160,5 @@ while True:
     mv = cv2.resize(mv, (mw, mh))
     cv2.putText(mv, "orthophoto (N up) - circle ~2 sigma", (10, 25), 0, 0.6, (255, 255, 255), 2)
     writer.write(np.hstack([img, mv]))
-writer.release()
+writer.release(); out_f.close(); cap.release()
 print(f"wrote {a.out} and {a.csv}")

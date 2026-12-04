@@ -47,12 +47,15 @@ class Track:
 class MapTracker:
     def __init__(self, gate_m=6.0, max_misses=10, q=0.5):
         self.tracks: list[Track] = []
+        self.assigned: dict[int, Track] = {}
         self.gate, self.max_misses, self.q = gate_m, max_misses, q
 
     def step(self, t, dets):
-        """dets: list of (E, N, cov2x2). Returns active tracks."""
+        """dets: list of (E, N, cov2x2). Returns active tracks.
+        After the call, self.assigned maps each detection index to the track it updated or started."""
         for tr in self.tracks:
             tr.predict(t, self.q)
+        self.assigned = {}
         unused = list(range(len(dets)))
         pairs = sorted(((np.hypot(*(np.array(d[:2]) - tr.x[:2])), ti, di)
                         for ti, tr in enumerate(self.tracks) for di, d in enumerate(dets)))
@@ -62,11 +65,13 @@ class MapTracker:
                 continue
             R = dets[di][2] + np.eye(2) * 0.25
             self.tracks[ti].update(dets[di][:2], R)
+            self.assigned[di] = self.tracks[ti]
             used_t.add(ti); unused.remove(di)
         for ti, tr in enumerate(self.tracks):
             if ti not in used_t:
                 tr.misses += 1
         for di in unused:
             self.tracks.append(Track(dets[di][:2], t, dets[di][2] + np.eye(2) * 0.25))
+            self.assigned[di] = self.tracks[-1]
         self.tracks = [tr for tr in self.tracks if tr.misses <= self.max_misses]
         return self.tracks

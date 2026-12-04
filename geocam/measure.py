@@ -66,9 +66,9 @@ def measure(calib, b, sigma_px=(3.0, 3.0), species=None, crs="sweref"):
         cam = calib.camera_position
         out["ground_dist_m"] = float(math.hypot(E - cam[0], N - cam[1]))
         out["height_m"] = height_from_pose(calib, b)
-        if species in SPECIES_HEIGHT_M:
+        h = out["height_m"]
+        if species in SPECIES_HEIGHT_M and math.isfinite(h):     # no height -> no verdict
             lo, hi = SPECIES_HEIGHT_M[species]
-            h = out["height_m"]
             out["size_check"] = "ok" if lo * 0.8 <= h <= hi * 1.2 else ("too_small" if h < lo else "too_large")
     return out
 
