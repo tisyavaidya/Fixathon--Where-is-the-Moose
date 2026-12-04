@@ -83,6 +83,49 @@ the whole chain runs on the real clips before anyone clicks. Its numbers are not
 - The plumb-line fit recovered the focal length within 6–9%.
 - So report by band, show σ on the map, and use the forest clips for the precise examples.
 
+## Landmarks, clean boxes, tracks, uncertainty
+
+These steps need no geometry, except the last two, which plug into whatever
+`pixel_to_latlon(camera, u, v)` the geometry produces.
+```
+# 1. day frames per camera (median over day clips removes the animals)
+python scripts/flox_frames.py --data data/flox_challenge_a_pixel_to_gps --out data/flox_frames
+
+# 2. landmarks: pick ground points on the aerial photo in the browser, download the CSV,
+#    then click the same points in the frame
+open tools/landmark_map.html
+python scripts/landmarks.py --frame data/flox_frames/EDGE-001-000068_background.jpg \
+    --map_points EDGE-001-000068_map_points.csv --out calib/EDGE-001-000068_landmarks.csv
+
+# 3. clean boxes -> results/boxes_clean.csv (+ boxes_dropped.csv with the reason)
+python scripts/clean_boxes.py --data data/flox_challenge_a_pixel_to_gps --out results
+
+# 4. tracks -> results/tracks.csv (pixels now; add --geo once pixel_to_latlon exists)
+python scripts/build_tracks.py --boxes results/boxes_clean.csv --out results/tracks.csv
+python scripts/build_tracks.py --boxes results/boxes_clean.csv --data data/flox_challenge_a_pixel_to_gps \
+    --geo geo.py --out results/tracks.csv
+
+# 5. uncertainty regions (200 runs per foot point) -> results/uncertainty/ellipses.geojson
+python scripts/uncertainty.py --tracks results/tracks.csv --data data/flox_challenge_a_pixel_to_gps \
+    --geo geo.py --lens calib/lens.json --out results/uncertainty
+```
+`--geo` takes a `geo.py` with `pixel_to_latlon(camera, u, v)`, or a folder of fitted fisheye calibrations.
+
+**Findings so far, on the real clips:**
+- **Cleaning:** 517 of 534 boxes are kept. 17 are dropped for scores under 0.5, all from camera 067.
+- **Night clips:** found from the sun's height (below −6°). This matches the README: 4 of 8 clips
+  for 013 and 4 of 6 for 067. Colour saturation does not work, because the IR frames are tinted.
+- **Still boxes at night are mostly real deer.** Checked by eye in clips d7a09811 and c3cd4edf:
+  one shows eyeshine, the other a full body. So still boxes are only flagged (`static`), and a box
+  is dropped as glare only if it is also tiny (under 30 px).
+- **Tracks:** 37 tracks over 20 clips.
+  - The six-deer clip (2ac6d215) gives 7 tracks: 4 full-length, and one deer split by a gap.
+  - Boxes arrive only every 3–4 frames, so the gates scale with the time gap.
+- **Tilt decides the far-field error** (stand-in calibration, 90% region along the viewing ray):
+  - With ±2° tilt uncertainty, every deer beyond 25 m has an open-ended region.
+  - With ±0.5°, it is about ±4 m at 10–25 m and ±18 m at 25–50 m.
+  - So the pose fit has to pin tilt to about half a degree (tree line as horizon, or the deer-as-ruler fit).
+
 The amsterdam-dunes pipeline below remains as a backup.
 
 ## Backup dataset: Amsterdam dunes. Facts from the data paper that shape the method
