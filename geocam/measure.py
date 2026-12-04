@@ -33,12 +33,15 @@ def position_cov(calib, uv, sigma_px=(3.0, 3.0)):
     return J @ S @ J.T
 
 
-def height_from_pose(calib, b):
+def height_from_pose(calib, b, foot_uv=None, top_uv=None):
     """Animal height: intersect the ray through the bbox top with the vertical
-    line standing on the projected foot point. Needs calib pose (K set)."""
-    P = calib.img_to_map(foot_point(b))[0] - calib.origin
+    line standing on the projected foot point. Needs calib pose (K set).
+    foot_uv/top_uv override the box (e.g. after lens undistortion)."""
+    fu = foot_point(b) if foot_uv is None else np.asarray(foot_uv, float)
+    tu = top_point(b) if top_uv is None else np.asarray(top_uv, float)
+    P = calib.img_to_map(fu)[0] - calib.origin
     P = np.array([P[0], P[1], 0.0])
-    C, d = calib.pixel_ray(top_point(b))
+    C, d = calib.pixel_ray(tu)
     z = np.array([0, 0, 1.0])
     # closest points between C + a d and P + s z
     w0 = C - P

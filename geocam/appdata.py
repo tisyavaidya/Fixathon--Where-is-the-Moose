@@ -18,6 +18,8 @@ class CameraResult:
         p = os.path.join(folder, "accuracy.csv")
         self.accuracy = list(csv.DictReader(open(p))) if os.path.exists(p) else []
         self.pkg = CamtrapPackage(self.cam["package"])
+        p = os.path.join(folder, "paired_summary.json")
+        self.paired = json.load(open(p)) if os.path.exists(p) else None
 
     @property
     def images(self):

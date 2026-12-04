@@ -94,6 +94,10 @@ st.caption(f"Position {float(main['east_m']):+.1f} m east, {float(main['north_m'
 
 with st.expander("Accuracy (how much to trust the dot)", expanded=True):
     s = R.summary
+    if R.paired and R.paired.get("n_pairs"):
+        st.metric("Same animal, two cameras: gap between the dots", f"{R.paired['median_gap_m']:.2f} m",
+                  f"{R.paired['n_pairs']} paired sightings", delta_color="off")
+        st.write("By distance band (median m, n):", R.paired["gap_by_band_median_n"])
     a1, a2, a3 = st.columns(3)
     a1.metric("Leave-one-out landmark error", f"{(s['loo_median_m'].get(s['model']) or 0):.2f} m",
               f"model: {s['model']}, {s['n_landmarks']} landmarks", delta_color="off")
@@ -102,6 +106,7 @@ with st.expander("Accuracy (how much to trust the dot)", expanded=True):
     if s.get("pnp_camera_vs_deployment_record"):
         p = s["pnp_camera_vs_deployment_record"]
         a3.metric("Camera found vs GPS record", f"{p['offset_m']} m", f"est. height {p['est_height_m']} m", delta_color="off")
+    st.write("Leave-one-out by distance band (median m, n):", s.get("loo_by_band_median_n", {}).get(s["model"], {}))
     st.dataframe(R.accuracy_table(), use_container_width=True, hide_index=True)
     st.caption("Errors are measured on clicked landmarks held out of the calibration, not on animals "
                "(no animal ground truth exists in this dataset). They grow quickly with distance for a camera this low.")

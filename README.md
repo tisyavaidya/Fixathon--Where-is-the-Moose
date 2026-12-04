@@ -51,10 +51,24 @@ streamlit run app/app.py -- --results results
 size. Ground coordinates are `east_m` / `north_m` in metres from the camera in UTM 31N
 (`lat` / `lon` also included).
 
+### Validation (team plan step 5, strongest first)
+1. **Paired cameras:** each site has a 52° and a 100° camera side by side. Measure both, then
+   ```
+   python scripts/tune_k1.py --image <a 100° frame> --hfov 100      # pick the k1 where edges look straight
+   python scripts/dunes_measure.py ... --deployment <cam100> --hfov 100 --k1 <k1> --out results/<cam100>
+   python scripts/paired_check.py --a results/<cam52> --b results/<cam100> --max_dt 2
+   ```
+   This matches sightings by species and a timestamp within 2 s, using only images with one
+   animal each (ambiguous images are skipped, never matched by distance). It reports the gap
+   between the two dots by distance band. The gap combines both cameras' errors.
+2. **Leave-one-out** landmark error, by distance band (0–5, 5–10, 10–15, >15 m). Written automatically to `summary.json`.
+3. **Size check** against HEAD-UP heights (a box includes the head), plus a sanity check that dots land on the ground.
+
 ### Calibration models (`--model`, compared automatically in accuracy.csv)
 | model | needs | idea |
 |---|---|---|
 | `known` (default) | camera height + lens angle, ≥2 landmarks | Fits heading, tilt and roll, plus a small correction to the camera position. **2 landmarks** answer the brief's "limited manual calibration". |
+| `known_fixedpos` | same | The plan's stretch version, which trusts the GPS position exactly. It's reported alongside for comparison. On the mock, with GPS 1.4 m off, the 2-landmark error was 1.78 m against 0.66 m for `known`. |
 | `pnp` | lens angle, ≥4 landmarks | Full camera pose. Also estimates camera height and position, which we check against the deployment record. |
 | `homography` | ≥4 landmarks | The plan's baseline, with no camera model. |
 
@@ -69,10 +83,11 @@ size. Ground coordinates are `east_m` / `north_m` in metres from the camera in U
 
 ## Tested how
 `tests/make_mock_camtrap.py` builds a **mock** package (a camera at 30 cm with a 52° lens,
-a walking fox, a fake aerial photo, and the GPS record 1.4 m off). On that mock:
+a walking fox, a fake aerial photo, the GPS record 1.4 m off, plus a paired 100° camera with k1 = −0.25). On that mock:
 - leave-one-out error was 0.24 m, and 2-landmark error 0.45 m;
 - the GPS offset was recovered to within about 0.1 m;
-- burst headings were within 6°.
+- burst headings were within 6°;
+- the paired-camera gap was 0.69 m over 8 sightings.
 
 These are code checks, not results. Only real-data numbers go in the video.
 
