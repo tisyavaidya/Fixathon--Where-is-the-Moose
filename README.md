@@ -22,7 +22,7 @@ from PDOK Luchtfoto (CC BY 4.0).
   landmarks left out of the calibration (leave-one-out), plus a size check against known
   species heights.
 
-## Pipeline (matches the team plan)
+## Pipeline 
 ```
 pip install -r requirements.txt
 
