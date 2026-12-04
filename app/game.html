@@ -438,7 +438,7 @@ function goRound(fromSpace) {
   show('card', false);
   $('hRound').textContent = `${k + 1} / ${rounds.length}`; $('hScore').textContent = total;
   [...$('dots').children].forEach((d, j) => d.className = j < k ? 'done' : j === k ? 'now' : '');
-  setData('cone', [poly(cone(la, lo, r.heading, 120, 70))]);
+  setData('cone', [poly(cone(la, lo, r.heading, 110, 70))]);
   const RINGS = [5, 10, 20, 30, 40, 50, 60], at = (d, b) => off(la, lo, d * Math.sin(b * Math.PI / 180), d * Math.cos(b * Math.PI / 180));
   const ringF = d => ({ ...line(circle(la, lo, d)), properties: { w: d % 50 === 0 || d === 10 ? 1.8 : 1, o: d % 50 === 0 || d === 10 ? .75 : .4 } });
   const axis = { ...line([[lo, la], at(65, r.heading)]), properties: { w: 1.2, o: .55 } };

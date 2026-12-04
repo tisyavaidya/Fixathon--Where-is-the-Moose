@@ -13,7 +13,7 @@ from PDOK Luchtfoto (CC BY 4.0). The pipeline below is for this backup.
 ```
 pip install -r requirements.txt
 # put flox_challenge_a_pixel_to_gps/ in data/ (kept out of git)
-python scripts/fetch_roads.py          # OpenStreetMap roads -> data/roads.geojson, for the road alert
+python scripts/fetch_roads.py          # optional: data/roads.geojson is in the repo (© OpenStreetMap contributors, ODbL); this refreshes it
 python app/app.py                      # opens the Streamlit app in the browser
 ```
 Pick the camera and clip at the top. The player below runs in the browser (`app/player.html`), so playback is smooth:

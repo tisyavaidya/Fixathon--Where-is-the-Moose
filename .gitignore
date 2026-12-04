@@ -3,6 +3,7 @@ __pycache__/
 .DS_Store
 # large data stays out of git
 data/*
+!data/roads.geojson
 results/*/
 *.mp4
 *.zip
