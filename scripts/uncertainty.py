@@ -4,7 +4,6 @@ show on the map (small near the camera, large far away).
 
     python scripts/uncertainty.py --tracks results/tracks.csv --data data/flox_challenge_a_pixel_to_gps \
         --geo geo.py --lens calib/lens.json --out results/uncertainty
-      (--geo results / calib also work for fitted FisheyeCalib files)
 
 Works with ANY pixel_to_latlon(camera, u, v): the errors are applied around it -
   pixel    u, v += N(0, sigma_px)                                   (default 3 px)
@@ -19,8 +18,8 @@ horizon, so the region uses percentiles, not a covariance ellipse.
 import argparse, csv, json, math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from geocam.mapper import get_mapper, fitted_camera_position
-from geocam.geo import wgs84_to_crs, crs_to_wgs84
+from tracking.mapper import get_mapper, camera_positions
+from tracking.geo import wgs84_to_crs, crs_to_wgs84
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--tracks", required=True); ap.add_argument("--data", required=True); ap.add_argument("--geo", required=True)
@@ -34,11 +33,7 @@ os.makedirs(a.out, exist_ok=True)
 f_px = json.load(open(a.lens))["f"] if a.lens else a.f_px
 k2 = -2 * math.log(1 - a.level)                     # chi-square, 2 dof (90% -> 4.605)
 mapper = get_mapper(a.geo)
-cams = {c["device_serial"]: c for c in json.load(open(os.path.join(a.data, "cameras.json")))}
-cam_xy = {}
-for cam, c in cams.items():
-    fit = fitted_camera_position(a.geo, cam)
-    cam_xy[cam] = np.array(fit) if fit is not None else np.array(wgs84_to_crs(c["camera_lat"], c["camera_lon"], "EPSG:3006"))
+cam_xy = {cam: np.array(wgs84_to_crs(la, lo, "EPSG:3006")) for cam, (la, lo) in camera_positions(a.geo, a.data).items()}
 rng = np.random.default_rng(a.seed)
 rows = list(csv.DictReader(open(a.tracks)))
 out, feats = [], []

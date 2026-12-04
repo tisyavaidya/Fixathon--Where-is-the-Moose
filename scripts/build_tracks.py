@@ -4,7 +4,7 @@
     python scripts/build_tracks.py --boxes results/boxes_clean.csv --out results/tracks.csv
     # + map positions, speed and heading once pixel_to_latlon exists
     python scripts/build_tracks.py --boxes results/boxes_clean.csv --data data/flox_challenge_a_pixel_to_gps \
-        --geo geo.py --out results/tracks.csv          (or --geo results  /  --geo calib)
+        --geo geo.py --out results/tracks.csv
 
 Linking, per clip, frame by frame: optimal one-to-one matching (Hungarian,
 scipy.optimize.linear_sum_assignment) on the distance between the predicted and the new
@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 ap = argparse.ArgumentParser()
 ap.add_argument("--boxes", required=True); ap.add_argument("--out", default="results/tracks.csv")
 ap.add_argument("--data", help="Flox folder (camera positions), needed with --geo")
-ap.add_argument("--geo", help="geo.py with pixel_to_latlon(camera,u,v), or a folder of fitted calibrations")
+ap.add_argument("--geo", help="geo.py with pixel_to_latlon(camera, u, v) (and optionally camera_latlon(camera))")
 ap.add_argument("--gate_px", type=float, default=60); ap.add_argument("--gate_m", type=float, default=3.0)
 ap.add_argument("--max_gap_s", type=float, default=4.0); ap.add_argument("--min_len", type=int, default=3)
 a = ap.parse_args()
@@ -37,13 +37,11 @@ for r in rows:
 
 mapper, cam_xy = None, {}
 if a.geo:
-    from geocam.mapper import get_mapper, fitted_camera_position
-    from geocam.geo import wgs84_to_crs
+    from tracking.mapper import get_mapper, camera_positions
+    from tracking.geo import wgs84_to_crs
     mapper = get_mapper(a.geo)
-    cams = {c["device_serial"]: c for c in json.load(open(os.path.join(a.data, "cameras.json")))}
-    for cam, c in cams.items():
-        fit = fitted_camera_position(a.geo, cam)
-        cam_xy[cam] = np.array(fit) if fit is not None else np.array(wgs84_to_crs(c["camera_lat"], c["camera_lon"], "EPSG:3006"))
+    for cam, (la, lo) in camera_positions(a.geo, a.data).items():
+        cam_xy[cam] = np.array(wgs84_to_crs(la, lo, "EPSG:3006"))
     for r in rows:
         lat, lon = mapper(r["camera"], r["foot_u"], r["foot_v"])
         r["lat"], r["lon"] = lat, lon

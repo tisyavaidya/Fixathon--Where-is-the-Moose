@@ -1,11 +1,5 @@
 numpy
 scipy
 opencv-python
-matplotlib
-pyproj
 requests
-streamlit
-streamlit-folium
-folium
-# only for the backup dunes dataset (Flox clips already come with boxes):
-# megadetector
+# pyproj   (only for coordinate systems other than SWEREF 99 TM / UTM)

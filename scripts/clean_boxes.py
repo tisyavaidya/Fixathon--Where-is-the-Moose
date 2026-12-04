@@ -17,7 +17,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 import numpy as np, cv2
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from geocam.sun import sun_elevation_deg
+from tracking.sun import sun_elevation_deg
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True); ap.add_argument("--out", default="results")

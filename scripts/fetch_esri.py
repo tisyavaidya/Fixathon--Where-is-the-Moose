@@ -11,7 +11,7 @@ Ortofoto (order on Geotorget, then download a GeoTIFF and crop with scripts/crop
 import argparse, json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import requests, numpy as np, cv2
-from geocam.geo import wgs84_to_crs
+from tracking.geo import wgs84_to_crs
 ap = argparse.ArgumentParser()
 ap.add_argument("--lat", type=float, required=True); ap.add_argument("--lon", type=float, required=True)
 ap.add_argument("--half", type=float, default=120); ap.add_argument("--res", type=float, default=0.15)

@@ -1,39 +1,8 @@
-"""Georeferencing helpers: world files and SWEREF 99 TM / UTM <-> WGS84.
-
-Map coordinates everywhere in this package are metric projected coordinates
-(E = easting, N = northing, metres). For Sweden use SWEREF 99 TM (EPSG:3006),
-which is what Lantmäteriet orthophotos are delivered in. Export any other
-orthophoto from QGIS in EPSG:3006 (or a UTM zone) together with a world file.
-
-The transverse Mercator formulas are Lantmäteriet's published Gauss-Krüger
-series (pure numpy, no pyproj needed).
-"""
+"""Coordinate conversions: WGS84 lat/lon <-> SWEREF 99 TM (EPSG:3006) / UTM, pure numpy
+(Lantmäteriet's Gauss-Krüger formulas). Other CRSs fall back to pyproj."""
 from __future__ import annotations
 import math
 import numpy as np
-
-# ---------------------------------------------------------------- world file
-def read_world_file(path: str) -> np.ndarray:
-    """Read an ESRI world file (.tfw/.pgw/.jgw/.wld).
-
-    Returns a 3x3 affine matrix A with [E, N, 1]^T = A @ [col, row, 1]^T
-    (col/row are pixel-centre coordinates of the orthophoto image).
-    """
-    vals = [float(l.strip()) for l in open(path) if l.strip()]
-    a, d, b, e, c, f = vals[:6]
-    return np.array([[a, b, c], [d, e, f], [0.0, 0.0, 1.0]])
-
-
-def ortho_px_to_map(A: np.ndarray, px) -> np.ndarray:
-    px = np.atleast_2d(np.asarray(px, float))
-    h = np.c_[px, np.ones(len(px))] @ A.T
-    return h[:, :2]
-
-
-def map_to_ortho_px(A: np.ndarray, xy) -> np.ndarray:
-    xy = np.atleast_2d(np.asarray(xy, float))
-    h = np.c_[xy, np.ones(len(xy))] @ np.linalg.inv(A).T
-    return h[:, :2]
 
 
 # ------------------------------------------------- transverse Mercator (GRS80)
@@ -109,46 +78,22 @@ def tm_to_wgs84(E, N, p: dict = SWEREF99TM):
     return np.degrees(lat), np.degrees(lon)
 
 
-# ------------------------------------------------- Swiss LV95 (EPSG:2056)
-def lv95_to_wgs84(E, N):
-    """swisstopo approximate formulas (~1 m accuracy; fine for display)."""
-    y = (np.asarray(E, float) - 2600000) / 1e6
-    x = (np.asarray(N, float) - 1200000) / 1e6
-    lam = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x**2 - 0.0436 * y**3
-    phi = 16.9023892 + 3.238272 * x - 0.270978 * y**2 - 0.002528 * x**2 - 0.0447 * y**2 * x - 0.0140 * x**3
-    return phi * 100 / 36, lam * 100 / 36
-
-
-def to_wgs84(E, N, crs):
-    """crs: 'sweref' | 'lv95' | 'utmNN' | 'local' (no lat/lon)."""
-    if crs == "lv95":
-        return lv95_to_wgs84(E, N)
-    if crs == "local":
-        return float("nan"), float("nan")
-    if crs.startswith("utm"):
-        return tm_to_wgs84(E, N, utm(int(crs[3:])))
-    return tm_to_wgs84(E, N, SWEREF99TM)
-
-
 # ------------------------------------------------- generic CRS helpers
 _UTM_EPSG = {f"EPSG:{c}": z for z in range(28, 39) for c in (32600 + z, 25800 + z)}
 
 
-def crs_to_wgs84(E, N, crs: str):
-    """Map coords in `crs` (e.g. 'EPSG:25831', 'EPSG:28992', 'EPSG:3006', 'EPSG:2056') -> lat, lon."""
+def crs_to_wgs84(E, N, crs: str = "EPSG:3006"):
     crs = crs.upper()
     if crs in _UTM_EPSG:
         return tm_to_wgs84(E, N, utm(_UTM_EPSG[crs]))
     if crs == "EPSG:3006":
         return tm_to_wgs84(E, N, SWEREF99TM)
-    if crs == "EPSG:2056":
-        return lv95_to_wgs84(E, N)
-    from pyproj import Transformer          # e.g. Dutch RD New EPSG:28992
+    from pyproj import Transformer
     lon, lat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True).transform(E, N)
     return lat, lon
 
 
-def wgs84_to_crs(lat, lon, crs: str):
+def wgs84_to_crs(lat, lon, crs: str = "EPSG:3006"):
     crs = crs.upper()
     if crs in _UTM_EPSG:
         return wgs84_to_tm(lat, lon, utm(_UTM_EPSG[crs]))
