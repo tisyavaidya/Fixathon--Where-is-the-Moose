@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Landmark picker - Sättra Gård</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body{margin:0;font:14px system-ui,sans-serif;display:flex;height:100vh}
+  #map{flex:1}
+  #side{width:320px;padding:12px;overflow:auto;border-left:1px solid #ddd}
+  h1{font-size:16px;margin:0 0 8px} table{border-collapse:collapse;width:100%;font-size:12px}
+  td,th{border-bottom:1px solid #eee;padding:3px;text-align:left} button,select{margin:4px 0;padding:6px 10px}
+  .hint{color:#555;font-size:12px}
+</style></head><body>
+<div id="map"></div>
+<div id="side">
+  <h1>Landmark picker</h1>
+  <label>Camera <select id="cam"></select></label>
+  <p class="hint">Click GROUND points you can also see in that camera's frame: trunk bases, field corners and edges,
+  building corners, fence posts, gaps in the tree line. 6-10 per camera, near and far, left and right.
+  Drag a marker to fix it; right-click a marker to delete it.</p>
+  <button id="dl">Download CSV</button> <button id="clr">Clear camera</button>
+  <table><thead><tr><th>#</th><th>name</th><th>lat</th><th>lon</th></tr></thead><tbody id="tb"></tbody></table>
+  <p class="hint">Imagery: Esri World Imagery (check licence before showing it in a video).
+  The CSV feeds <code>scripts/landmarks.py --map_points</code>.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const CAMS = {
+  "EDGE-001-000068": {lat: 59.412076, lon: 17.466778, hdg: 90,  label: "field"},
+  "EDGE-001-000013": {lat: 59.406689, lon: 17.467525, hdg: 174, label: "boat storage"},
+  "EDGE-001-000067": {lat: 59.407008, lon: 17.467650, hdg: 178, label: "boat storage"}
+};
+const map = L.map("map", {maxZoom: 21}).setView([59.4094, 17.4672], 17);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom: 21, maxNativeZoom: 19, attribution: "Esri World Imagery"}).addTo(map);
+const sel = document.getElementById("cam");
+let pts = {}; try { pts = JSON.parse(localStorage.getItem("landmarks") || "{}"); } catch (e) {}
+const layers = {};
+for (const [id, c] of Object.entries(CAMS)) {
+  sel.add(new Option(`${id.slice(-3)} (${c.label}, ${c.hdg}°)`, id));
+  pts[id] = pts[id] || [];
+  L.circleMarker([c.lat, c.lon], {radius: 7, color: "#fff", fillColor: "#257de0", fillOpacity: 1})
+    .bindTooltip(id.slice(-3), {permanent: true, direction: "right"}).addTo(map);
+  // 100 m heading line (recorded heading, may be ~10° off)
+  const r = 100 / 111320, h = c.hdg * Math.PI / 180;
+  L.polyline([[c.lat, c.lon], [c.lat + r * Math.cos(h), c.lon + r * Math.sin(h) / Math.cos(c.lat * Math.PI / 180)]],
+    {color: "#257de0", dashArray: "6 6"}).addTo(map);
+  layers[id] = L.layerGroup().addTo(map);
+}
+function save() { try { localStorage.setItem("landmarks", JSON.stringify(pts)); } catch (e) {} }
+function draw() {
+  const id = sel.value, tb = document.getElementById("tb"); tb.innerHTML = "";
+  for (const [k, g] of Object.entries(layers)) { g.clearLayers(); }
+  pts[id].forEach((p, i) => {
+    const m = L.marker([p.lat, p.lon], {draggable: true}).bindTooltip(p.name, {permanent: true}).addTo(layers[id]);
+    m.on("dragend", e => { const ll = e.target.getLatLng(); p.lat = ll.lat; p.lon = ll.lng; save(); draw(); });
+    m.on("contextmenu", () => { pts[id].splice(i, 1); pts[id].forEach((q, j) => q.name = "lm" + (j + 1)); save(); draw(); });
+    tb.insertAdjacentHTML("beforeend", `<tr><td>${i + 1}</td><td>${p.name}</td><td>${p.lat.toFixed(7)}</td><td>${p.lon.toFixed(7)}</td></tr>`);
+  });
+}
+map.on("click", e => { const id = sel.value; pts[id].push({name: "lm" + (pts[id].length + 1), lat: e.latlng.lat, lon: e.latlng.lng}); save(); draw(); });
+sel.onchange = () => { const c = CAMS[sel.value]; map.setView([c.lat, c.lon], 19); draw(); };
+document.getElementById("clr").onclick = () => { pts[sel.value] = []; save(); draw(); };
+document.getElementById("dl").onclick = () => {
+  const id = sel.value, csv = "name,lat,lon\n" + pts[id].map(p => `${p.name},${p.lat.toFixed(8)},${p.lon.toFixed(8)}`).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+  a.download = `${id}_map_points.csv`; a.click();
+};
+sel.value = "EDGE-001-000068"; sel.onchange();
+</script></body></html>
