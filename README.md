@@ -20,35 +20,68 @@ compass heading, plus per-frame boxes from the Flox edge model.
 - Position and heading were set by hand (a few metres and about 10° off).
 - There is no animal ground truth.
 
-**Our approach:** an equidistant fisheye model. Its focal length, heading, tilt, roll and
-height, plus a correction to the GPS position, are all fitted from 6–8 clicked ground
-landmarks. The recorded heading and position act only as soft priors.
+**Our approach:** a lens model first, then the camera pose, then every box onto the map.
+- **Lens:** equidistant fisheye, r = f·θ. Its focal length comes from points clicked along
+  things that are straight in reality (trunks, tree line, field edges) - the plumb-line
+  method. One lens serves all three cameras. If the fit fails, fall back to a fixed
+  field of view (`--fixed_fov 150` or `180`).
+- **Pose:** height, tilt, roll, heading, plus a few metres of position correction, fitted
+  from 6–10 ground landmarks. The recorded heading and GPS position are only soft limits.
+- **Contract:**
+  - pixels are in the 1920×1080 frame;
+  - the foot point is the bottom-centre of the box;
+  - time = frame_index / 2 s;
+  - ground coordinates are metres east/north of the camera in SWEREF 99 TM (EPSG:3006);
+  - rows are keyed by `event_id` + `frame_index`.
 ```
-# 1. clean background per camera (median over day clips removes the animals) - for clicking
+# 1. clean day frame per camera (median over day clips removes the animals)
 python scripts/flox_frames.py --data data/flox_challenge_a_pixel_to_gps --out data/flox_frames
 
-# 2. aerial photo in SWEREF 99 TM (EPSG:3006) around each camera (needs internet; check Esri licence,
-#    or use Lantmäteriet Ortofoto from Geotorget + scripts/crop_ortho.py)
-python scripts/fetch_esri.py --lat 59.412076 --lon 17.466778 --half 120 --out data/ortho_068
+# 2. lens: click straight lines, fit, and save a fisheye-vs-undistorted image for the video
+python scripts/click_lines.py --frames data/flox_frames/*_background.jpg --out calib/lines.json
+python scripts/lens_fit.py --lines calib/lines.json --out calib/lens.json --preview data/flox_frames/EDGE-001-000068_background.jpg
 
-# 3. click 6-8 GROUND landmarks (trunk bases, field edges, fence posts) in both views
-python scripts/click_calib.py --frame data/flox_frames/EDGE-001-000068_background.jpg \
-    --ortho data/ortho_068.png --world data/ortho_068.pgw --fisheye --out calib/EDGE-001-000068.json
+# 3. landmarks: calib/<camera>_landmarks.csv with columns name,u,v,lat,lon
+#    (pixel from the day frame, lat/lon from the aerial photo; or click_calib.py --fisheye on an ortho)
 
-# 4. fit the fisheye camera + measure every box + track (heading, speed)
+# 4. pose + every box on the map + tracks + checks
 python scripts/flox_measure.py --data data/flox_challenge_a_pixel_to_gps --camera EDGE-001-000068 \
-    --calib calib/EDGE-001-000068.json --ortho data/ortho_068 --out results/EDGE-001-000068
+    --landmarks calib/EDGE-001-000068_landmarks.csv --lens calib/lens.json --out results/EDGE-001-000068
 
-# 5. app (reads Flox and dunes results alike)
+# 5. two cameras, same trees (forest): trunk bases clicked in both 000013 (a) and 000067 (b)
+python scripts/two_camera_check.py --trees calib/shared_trees.csv \
+    --calib_a results/EDGE-001-000013/calib_fitted.json --calib_b results/EDGE-001-000067/calib_fitted.json
+
+# 6. app
 streamlit run app/app.py -- --results results
 ```
-Before clicking: `tests/flox_mock_calib.py` produces a stand-in calibration, so the whole
-chain runs on the real clips. Its numbers are not results.
+In code: `from geocam.flox import pixel_to_latlon; pixel_to_latlon("EDGE-001-000068", u, v)`.
+
+**Box cleaning** in `flox_measure.py` drops:
+- scores under 0.5;
+- foot points outside the lens circle;
+- above-horizon feet;
+- small boxes that never move in night clips (lens glare).
+
+Boxes are linked into tracks with optimal matching and a 3 m gate per 0.5 s. Short tracks are dropped.
+
+**Checks** (there is no ground truth; every check is reported by distance band, <10, 10–25, 25–50 and >50 m):
+1. **Two cameras, same trees:** gap between the two cameras' map points. Pick trunks close to
+   000013: 000067 stands about 36 m behind it, so it sees them from far away and dominates
+   the gap.
+2. **Size vs. distance:** the distance from the feet compared with the distance from the box's
+   angular height (roe deer about 1 m with head up). A ratio near 1 means consistent.
+3. **Leave-one-out** landmark error.
+4. **Plausible motion:** the share of tracks with median speed between 0 and 2.5 m/s.
+
+`tests/flox_mock_calib.py` builds a stand-in calibration (landmarks CSV, lens, forest pair) so
+the whole chain runs on the real clips before anyone clicks. Its numbers are not results.
 
 **What to expect, from a simulated fisheye camera at about 1.1 m with 8 landmarks and 3 px noise:**
 - Points 3–40 m away land within about 1.5 m (median).
-- Far-field deer (about 60 m) get an uncertainty circle of about ±13 m.
-- So trust the forest cameras and the near field, and show σ on the map.
+- Deer about 60 m out in the field carry roughly ±13 m.
+- The plumb-line fit recovered the focal length within 6–9%.
+- So report by band, show σ on the map, and use the forest clips for the precise examples.
 
 The amsterdam-dunes pipeline below remains as a backup.
 

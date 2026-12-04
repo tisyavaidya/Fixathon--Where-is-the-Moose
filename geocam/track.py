@@ -54,8 +54,13 @@ class MapTracker:
         for tr in self.tracks:
             tr.predict(t, self.q)
         unused = list(range(len(dets)))
-        pairs = sorted(((np.hypot(*(np.array(d[:2]) - tr.x[:2])), ti, di)
-                        for ti, tr in enumerate(self.tracks) for di, d in enumerate(dets)))
+        D = np.array([[np.hypot(*(np.array(d[:2]) - tr.x[:2])) for d in dets] for tr in self.tracks]).reshape(len(self.tracks), len(dets))
+        try:                                   # optimal one-to-one matching (several animals at once)
+            from scipy.optimize import linear_sum_assignment
+            ri, ci = linear_sum_assignment(np.where(D > self.gate, 1e6, D)) if D.size else ([], [])
+            pairs = [(D[t, d], t, d) for t, d in zip(ri, ci)]
+        except ImportError:
+            pairs = sorted((D[t, d], t, d) for t in range(D.shape[0]) for d in range(D.shape[1]))
         used_t = set()
         for dist, ti, di in pairs:
             if dist > self.gate or ti in used_t or di not in unused:
