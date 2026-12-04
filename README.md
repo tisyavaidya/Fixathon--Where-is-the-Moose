@@ -95,7 +95,7 @@ streamlit run app/app.py -- --results results
 size. Ground coordinates are `east_m` / `north_m` in metres from the camera in UTM 31N
 (`lat` / `lon` also included).
 
-### Validation (team plan step 5, strongest first)
+### Validation (strongest first)
 1. **Paired cameras:** each site has a 52° and a 100° camera side by side. Measure both, then
    ```
    python scripts/tune_k1.py --image <a 100° frame> --hfov 100      # pick the k1 where edges look straight
@@ -112,9 +112,9 @@ size. Ground coordinates are `east_m` / `north_m` in metres from the camera in U
 | model | needs | idea |
 |---|---|---|
 | `known` (default) | camera height + lens angle, ≥2 landmarks | Fits heading, tilt and roll, plus a small correction to the camera position. **2 landmarks** answer the brief's "limited manual calibration". |
-| `known_fixedpos` | same | The plan's stretch version, which trusts the GPS position exactly. It's reported alongside for comparison. On the mock, with GPS 1.4 m off, the 2-landmark error was 1.78 m against 0.66 m for `known`. |
+| `known_fixedpos` | same | Trusts the GPS position exactly. It's reported alongside for comparison. On the mock, with GPS 1.4 m off, the 2-landmark error was 1.78 m against 0.66 m for `known`. |
 | `pnp` | lens angle, ≥4 landmarks | Full camera pose. Also estimates camera height and position, which we check against the deployment record. |
-| `homography` | ≥4 landmarks | The plan's baseline, with no camera model. |
+| `homography` | ≥4 landmarks | Simple baseline, with no camera model. |
 
 ### Outputs
 - `animals.csv`: per box: species, foot point, `east_m` / `north_m`, lat/lon, distance,

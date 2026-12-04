@@ -1,4 +1,4 @@
-"""Paired-camera check: a real accuracy number for ANIMALS (team plan, validation 1).
+"""Paired-camera check: a real accuracy number for ANIMALS.
 
 Each pilot site has a 52 deg and a 100 deg camera side by side. When both photograph
 the same animal at the same moment, each maps it independently; the distance
