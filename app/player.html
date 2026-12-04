@@ -172,7 +172,11 @@ button { font: inherit; color: inherit; }
 .deer { flex: 0 0 244px; padding: 13px 14px 12px; cursor: default; transition: opacity .3s, transform .2s, border-color .2s; }
 .deer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
 .deer:hover, .deer.hl { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
-.deer.off { opacity: .32; }
+.deer.off { opacity: .45; cursor: pointer; }
+.deer.off:hover { opacity: .8; }
+.deer .when { display: block; font: 500 13px/1.35 var(--sans); color: var(--muted); padding: 4px 0 1px; }
+.deer .when small { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+.deer .when b { color: var(--text); font-weight: 600; }
 .deer .h { display: flex; align-items: center; justify-content: space-between; }
 .deer .name { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--display); }
 .deer .name i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
@@ -557,6 +561,11 @@ document.querySelectorAll('.deer').forEach(el => {
   CARD[el.dataset.id] = { el, q: k => el.querySelector(`[data-k="${k}"]`) };
   el.addEventListener('mouseenter', () => setHover(el.dataset.id));
   el.addEventListener('mouseleave', () => setHover(null));
+  el.addEventListener('click', () => {           // a greyed-out deer: jump to when it is on screen
+    if (!el.classList.contains('off')) return;
+    const tr = T.find(t => t.id === el.dataset.id), f = Math.round(S.t);
+    setPlaying(false); S.t = f < tr.rows[0].f ? tr.rows[0].f : tr.rows[tr.rows.length - 1].f;
+  });
 });
 function setHover(id) { S.hover = id; Object.entries(CARD).forEach(([k, c]) => c.el.classList.toggle('hl', k === id)); S.f = -1; }
 
@@ -565,7 +574,14 @@ function drawPanels(f) {
   for (const tr of T) {
     const r = latest(tr.rows, f), c = CARD[tr.id]; if (!c) continue;
     c.el.classList.toggle('off', !r);
-    if (!r) { c.q('badge').textContent = f < tr.rows[0].f ? 'not yet' : 'gone'; c.q('badge').className = 'badge'; continue; }
+    if (!r) {                                    // not on screen at this moment: say when it is
+      const before = f < tr.rows[0].f, at = before ? tr.rows[0].f : tr.rows[tr.rows.length - 1].f;
+      c.q('badge').textContent = before ? 'not yet' : 'left'; c.q('badge').className = 'badge';
+      c.q('d').innerHTML = `<span class="when">${before ? 'Walks in at' : 'Last seen at'} <b>${mmss(at / D.fps)}</b><small>Click to jump there</small></span>`;
+      c.q('band').textContent = ''; c.q('band').style.background = 'transparent';
+      ['sp', 'hd', 'rg', 'road'].forEach(k => c.q(k).textContent = '–');
+      continue;
+    }
     act.push({ tr, r, now: f - r.f <= CADENCE, boxed: r.f === f });
     const b = bandOf(r.d);
     const live = f - r.f <= CADENCE;

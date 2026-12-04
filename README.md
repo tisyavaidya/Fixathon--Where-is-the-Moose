@@ -32,6 +32,9 @@ Pick the camera and clip at the top. The player below runs in the browser (`app/
 shows a real frame with one deer spotlighted; click the aerial map where you think it stands, then see where the
 model puts it, how far off you were and your points (1000 × e^(−error / 12 m)). The answers are the model's
 positions, not surveyed ground truth. Needs internet (MapLibre GL, Esri imagery, fonts).
+To judge distance: rings every 10 m labelled along the camera's view line, a scale bar, and a measuring tape from the
+camera to the mouse. Each deer has a name and teases you in a speech bubble; a hint (−150) tells its distance band;
+close guesses in a row earn a streak bonus; spot-on guesses get confetti. Sounds can be muted (🔊).
 
 The app reads the other tracks' files when they exist and says what is still missing:
 
