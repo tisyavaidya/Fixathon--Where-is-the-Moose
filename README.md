@@ -1,1 +1,89 @@
-# Fixathon--Where-is-the-Moose
+# Fixathon: Where Exactly Is That Moose?
+
+Track 1 (Flox), Alternative A. We turn an ordinary trail camera into a measuring
+instrument. From one photo we put the animal on an aerial map and report its distance,
+size and direction of travel. No model training: a pretrained detector plus geometry.
+
+**Data:** Amsterdam Water Supply Dunes camera-trap pilots (Camtrap DP, Zenodo
+[10671148](https://zenodo.org/records/10671148), CC BY 4.0), with free Dutch aerial photos
+from PDOK Luchtfoto (CC BY 4.0).
+
+## Facts from the data paper that shape the method
+- **Camera height is known:** 30 cm (pilots 1–2); 30, 40 or 50 cm (pilot 3). Use it.
+  It enables the 2-landmark calibration.
+- **Cameras this low look along the ground.** Position error grows fast with distance, so
+  trust the near field (roughly < 15 m) and show the uncertainty circle (σ) on the map.
+- **Lens:** Snyper Commander regular is 52°, Wilsus Tradenda wide is 100°. **Use the 52° cameras.**
+  The wide lens has strong distortion, which breaks the flat-ground projection.
+- **The deployment GPS is only good to a few metres.** The calibration therefore solves for
+  the camera position and reports how far it is from the GPS record. That's a useful sanity
+  number for the video.
+- **There is no ground truth for animal positions.** Accuracy is measured on clicked
+  landmarks left out of the calibration (leave-one-out), plus a size check against known
+  species heights.
+
+## Pipeline (matches the team plan)
+```
+pip install -r requirements.txt
+
+# 1. Pick cameras (B)
+python scripts/camera_summary.py --package data/pilot2
+
+# 2. Aerial photo around each camera (You), from PDOK, about 8 cm/px, UTM 31N
+python scripts/fetch_pdok.py --package data/pilot2 --deployment <deploymentID> --half 40 --out data/ortho_<cam>
+
+# 3. Detect (B): expert boxes from observations.csv if the package has them, else MegaDetector
+python -m megadetector.detection.run_detector_batch MDV5A data/pilot2/media data/detections.json
+
+# 4. Calibrate (You): click 6–8 GROUND landmarks in both views (path edges, post bases, bush bases)
+python scripts/click_calib.py --frame <one image of the camera> --ortho data/ortho_<cam>.png \
+    --world data/ortho_<cam>.pgw --hfov 52 --out calib/<cam>.json
+
+# 5. Measure + validate (B + You): writes results/<cam>/animals.csv, accuracy.csv, summary.json
+python scripts/dunes_measure.py --package data/pilot2 --deployment <deploymentID> \
+    --calib calib/<cam>.json --ortho data/ortho_<cam> --boxes expert   # or: --boxes md --md_json data/detections.json
+
+# 6. App (C)
+streamlit run app/app.py -- --results results
+```
+
+**Shared contract:** `image_id` = `mediaID` from media.csv. Pixels are in the original image
+size. Ground coordinates are `east_m` / `north_m` in metres from the camera in UTM 31N
+(`lat` / `lon` also included).
+
+### Calibration models (`--model`, compared automatically in accuracy.csv)
+| model | needs | idea |
+|---|---|---|
+| `known` (default) | camera height + lens angle, ≥2 landmarks | Fits heading, tilt and roll, plus a small correction to the camera position. **2 landmarks** answer the brief's "limited manual calibration". |
+| `pnp` | lens angle, ≥4 landmarks | Full camera pose. Also estimates camera height and position, which we check against the deployment record. |
+| `homography` | ≥4 landmarks | The plan's baseline, with no camera model. |
+
+### Outputs
+- `animals.csv`: per box: species, foot point, `east_m` / `north_m`, lat/lon, distance,
+  height, `sigma_m` (1σ position uncertainty from ±3 px foot-point error), `size_check`,
+  and `reliable` (below the horizon and σ < 2 m). It also has burst `heading_deg` and
+  `speed_mps`, taken from the first to the last frame of a burst.
+- `accuracy.csv`: leave-one-out error per landmark and method, plus errors for every
+  2-landmark calibration.
+- `summary.json`: the headline numbers for the video.
+
+## Tested how
+`tests/make_mock_camtrap.py` builds a **mock** package (a camera at 30 cm with a 52° lens,
+a walking fox, a fake aerial photo, and the GPS record 1.4 m off). On that mock:
+- leave-one-out error was 0.24 m, and 2-landmark error 0.45 m;
+- the GPS offset was recovered to within about 0.1 m;
+- burst headings were within 6°.
+
+These are code checks, not results. Only real-data numbers go in the video.
+
+Not yet run on the real dataset: `fetch_pdok.py` (it needs internet) and the Streamlit UI
+(the data helpers in `geocam/appdata.py` were tested, the UI itself was not).
+
+## Other material
+- `docs/geocam-design-notes.md`: original design notes, the simulation study and reliability notes
+- `docs/sim/`: SIMULATED error-vs-distance plots (expectations only)
+- `docs/WILDTRACK.md`: a backup evaluation with real ground truth (ETH Zürich pedestrians + SWISSIMAGE)
+
+## Credits
+Data: Evans, Zilber & Kissling (2024), *Data in Brief* 54:110544, CC BY 4.0 ·
+Aerial photos: Beeldmateriaal Nederland / PDOK, CC BY 4.0 · Detector: MegaDetector (Microsoft / Dan Morris et al.)
