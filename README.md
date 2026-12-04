@@ -25,6 +25,10 @@ Pick the camera and clip at the top. The player below runs in the browser (`app/
   - deer gliding along their tracks, with heading arrows, trails and their 90 % regions;
   - roads, and a road alert when a deer is within 50 m of a road and heading towards it.
 - **Timeline:** play, step, speed (0.5–4×) and one lane per deer track; drag to scrub. Keys: space, ← and →.
+- **Road alert and deterrent:** for every deer the app finds the nearest OpenStreetMap road (metres, in SWEREF 99 TM)
+  and the part of the deer's speed that points at it. **Alert** (red): within 50 m and approaching at ≥ 0.2 m/s.
+  **Deterrent** (amber, simulated): walking towards a road (≥ 0.1 m/s) within 75 m, the camera plays a synthesised
+  deer alarm bark (at most every 4 s per deer), with sound waves from the camera; mute with "Alarm sound".
 - **Below:** deer in view, nearest, fastest, road alerts, and a card per deer (distance, band, speed, heading,
   90 % range, road). Hover a card to highlight that deer in the frame and on the map. Then the accuracy panel.
 

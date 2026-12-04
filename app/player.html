@@ -40,6 +40,21 @@ button { font: inherit; color: inherit; }
   background: linear-gradient(90deg, rgba(255,77,94,.22), rgba(255,77,94,.06)); border: 1px solid rgba(255,77,94,.55);
   color: #ffdfe2; animation: glow 1.5s ease-in-out infinite; }
 .alert.on { display: flex; }
+.alert.deter { background: linear-gradient(90deg, rgba(255,181,71,.22), rgba(255,181,71,.05)); border-color: rgba(255,181,71,.6); color: #ffe7bf;
+  animation: glowA 1.5s ease-in-out infinite; }
+.alert.deter .dot { background: var(--amber); animation: pingA 1.2s infinite; }
+@keyframes glowA { 50% { box-shadow: 0 0 28px rgba(255,181,71,.35); } }
+@keyframes pingA { 70% { box-shadow: 0 0 0 10px rgba(255,181,71,0); } 0% { box-shadow: 0 0 0 0 rgba(255,181,71,.8); } }
+.cam .wave { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%;
+  border: 3px solid var(--amber); animation: wave 1.6s ease-out forwards; pointer-events: none; }
+@keyframes wave { from { transform: scale(1); opacity: .95; } to { transform: scale(7); opacity: 0; } }
+.cam { position: relative; }
+.callpill { display: none; color: #10130f; background: var(--amber); border-color: transparent; font-weight: 700; animation: blink .5s steps(2) 4; }
+.callpill.on { display: inline-flex; }
+.deer.scaring { border-color: rgba(255,181,71,.7); box-shadow: 0 0 24px -4px rgba(255,181,71,.55); }
+.badge.scare { color: #10130f; background: var(--amber); border-color: var(--amber); }
+.ghostbtn.wide { width: auto; padding: 0 12px; border-radius: 12px; font-size: 12.5px; gap: 6px; display: inline-flex; align-items: center; }
+.ghostbtn.wide.off { color: var(--dim); }
 .alert b { color: #fff; }
 .alert .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,77,94,.8); animation: ping 1.2s infinite; flex: none; }
 @keyframes glow { 50% { box-shadow: 0 0 28px rgba(255,77,94,.35); } }
@@ -206,6 +221,7 @@ button { font: inherit; color: inherit; }
     <div class="chips" id="chips"></div>
   </div>
   <div class="alert" id="alert"><span class="dot"></span><div id="alertText"></div></div>
+  <div class="alert deter" id="deter"><span class="dot"></span><div id="deterText"></div></div>
 
   <div class="stage">
     <div class="card video" id="video">
@@ -215,7 +231,7 @@ button { font: inherit; color: inherit; }
         <div class="vignette"></div>
       </div>
       <div class="hud tl"><span class="pill rec"><i></i><span id="recText">PAUSED</span></span></div>
-      <div class="hud tr"><span class="pill num" id="frameText"></span></div>
+      <div class="hud tr"><span class="pill callpill" id="callPill">🔊 ALARM CALL</span><span class="pill num" id="frameText"></span></div>
       <div class="hud bl"><span class="pill legend-v"><span><b></b>edge-model box</span><span><b class="d"></b>between boxes</span></span></div>
     </div>
     <div class="card">
@@ -236,6 +252,7 @@ button { font: inherit; color: inherit; }
       <div class="clock" id="clock"></div>
       <div class="spacer"></div>
       <span class="hint"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step</span>
+      <button class="ghostbtn wide" id="alarmBtn" title="Sound of the simulated deterrent (a deer alarm bark)">🔊 Alarm sound</button>
       <div class="seg" id="speed"></div>
     </div>
     <svg id="lanes"></svg>
@@ -463,6 +480,7 @@ function drawMapFrame(f) {                    // per whole frame: regions, alert
     m.setTooltipContent(`<b>Deer ${esc(tr.label)}</b> · ${fmt(r.d)} m from camera<br>${fmt(r.sp, 2)} m/s` +
       (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#8fa59a">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
     if (r.reg) L.polygon(r.reg.ring, { color: tr.color, weight: 1.5, dashArray: '4 4', fillColor: tr.color, fillOpacity: .18, interactive: false }).addTo(G.unc);
+    if (deters(r) && !r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ffb547', weight: 3, className: 'alert-line', interactive: false }).addTo(G.alert);
     if (r.road && r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ff4d5e', weight: 3.5, className: 'alert-line', interactive: false }).addTo(G.alert);
   }
   $('map').classList.toggle('dimmap', !!S.hover);
@@ -503,6 +521,7 @@ function drawLanes() {
     s += `<text class="lab" x="8" y="${y + 4}" fill="${tr.color}">${esc(tr.label)}</text>
       <rect x="${x(f0) - 5}" y="${y - 7}" width="${x(f1) - x(f0) + 10}" height="14" rx="7" fill="${tr.color}" fill-opacity=".16" stroke="${tr.color}" stroke-opacity=".35"/>`;
     tr.rows.forEach(r => { if (r.box) s += `<circle cx="${x(r.f)}" cy="${y}" r="3.2" fill="${tr.color}"/>`; });
+    tr.rows.forEach(r => { if (deters(r)) s += `<path d="M${x(r.f) - 5},${y - 8} h10 l-5,-7 z" fill="#ffb547"/>`; });
     tr.rows.forEach(r => { if (r.road && r.road.alert) s += `<circle cx="${x(r.f)}" cy="${y}" r="6" fill="none" stroke="#ff4d5e" stroke-width="2"/>`; });
   });
   s += `<g id="head"><line y1="${TOP - 6}" y2="${h}" stroke="#fff" stroke-width="2"/><circle cy="${TOP - 8}" r="6" fill="#fff"/>
@@ -595,7 +614,10 @@ function drawPanels(f) {
     c.q('rg').textContent = r.reg && r.reg.lo != null ? `${r.reg.lo}–${r.reg.hi} m` : '–';
     c.q('road').textContent = r.road ? `${fmt(r.road.d, 0)} m · ${r.road.c == null ? '–' : (r.road.c >= 0 ? '' : '−') + Math.abs(r.road.c).toFixed(2) + ' m/s'}` : '–';
     c.q('roadbox').classList.toggle('alert', !!(r.road && r.road.alert));
+    const sc = live && deters(r); c.el.classList.toggle('scaring', sc);
+    if (sc) { c.q('badge').textContent = '🔊 scaring off'; c.q('badge').className = 'badge scare'; }
   }
+  for (const tr of T) if (!latest(tr.rows, f) && CARD[tr.id]) CARD[tr.id].el.classList.remove('scaring');
   const inView = act.filter(a => a.now).length;
   tween('inview', inView, 0); $('s-inview').textContent = `${act.filter(a => a.boxed).length} boxed in this frame · ${T.length} in the clip`;
   const withD = act.filter(a => a.r.d != null).sort((a, b) => a.r.d - b.r.d);
@@ -603,10 +625,52 @@ function drawPanels(f) {
   const mv = act.filter(a => a.r.sp != null).sort((a, b) => b.r.sp - a.r.sp);
   tween('fast', mv[0]?.r.sp, 2, 'm/s'); $('s-fast').textContent = mv[0] ? `Deer ${mv[0].tr.label}` + (mv[0].r.hd != null ? ` · heading ${COMPASS[Math.round(mv[0].r.hd / 45) % 8]}` : '') : '–';
   const al = act.filter(a => a.r.road && a.r.road.alert);
-  tween('alerts', D.roads.length ? al.length : null, 0); $('s-alerts').textContent = D.roads.length ? `within ${D.alert_m} m and approaching` : 'no road file';
+  tween('alerts', D.roads.length ? al.length : null, 0);
+  $('s-alerts').textContent = D.roads.length ? `within ${D.alert_m} m and approaching · 🔊 ${CALLS} alarm call${CALLS === 1 ? '' : 's'}` : 'no road file';
+  const dz = act.filter(a => a.now && deters(a.r)).sort((a, b) => a.r.road.d - b.r.road.d);
+  $('deter').classList.toggle('on', dz.length > 0);
+  if (dz.length) { const a = dz[0]; $('deterText').innerHTML = `<b>Deterrent</b> · Deer ${esc(a.tr.label)} is walking towards ${esc(a.r.road.name)}`
+    + ` (<b>${fmt(a.r.road.d, 0)} m</b> away, <b>${fmt(a.r.road.c, 2)} m/s</b> closer). The camera plays a deer alarm call to turn it back.`
+    + (dz.length > 1 ? ` <span style="color:#c9b48a">+${dz.length - 1} more</span>` : ''); }
   $('st-alerts').classList.toggle('hot', al.length > 0);
   $('alert').classList.toggle('on', al.length > 0);
   if (al.length) { const a = al[0]; $('alertText').innerHTML = `<b>Road alert</b> · Deer ${esc(a.tr.label)} is <b>${fmt(a.r.road.d, 0)} m</b> from ${esc(a.r.road.name)}, approaching at <b>${fmt(a.r.road.c, 1)} m/s</b>.`; }
+}
+
+/* ---------------- deterrent: a deer alarm call when a deer walks towards a road ---------------- */
+// Simulated: it shows when a deterrent at the camera would sound. The deer in the clip did not hear it.
+const deters = r => !!(r && r.road && r.road.c != null && r.road.c >= D.deter_mps && r.road.d <= D.deter_m);
+let AC = null, CALLS = 0; const lastCall = {}; S.alarm = true;
+$('alarmBtn').onclick = () => { S.alarm = !S.alarm; $('alarmBtn').classList.toggle('off', !S.alarm); $('alarmBtn').textContent = S.alarm ? '🔊 Alarm sound' : '🔇 Alarm sound'; };
+function bark(t) {                             // one harsh, falling "bö!" like a roe deer's alarm bark (synthesised)
+  const o = AC.createOscillator(), sh = AC.createWaveShaper(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh(5 * (i / 128 - 1)); sh.curve = curve;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(260, t + .24);
+  bp.type = 'bandpass'; bp.frequency.value = 1000; bp.Q.value = 1.1;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .28);
+  o.connect(sh).connect(bp).connect(g).connect(AC.destination); o.start(t); o.stop(t + .32);
+  const n = AC.createBufferSource(), buf = AC.createBuffer(1, Math.floor(AC.sampleRate * .22), AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  const nf = AC.createBiquadFilter(), ng = AC.createGain(); nf.type = 'bandpass'; nf.frequency.value = 1700; nf.Q.value = .9; ng.gain.value = .22;
+  n.buffer = buf; n.connect(nf).connect(ng).connect(AC.destination); n.start(t);
+}
+function alarmCall() {
+  CALLS++;
+  const el = camMarker.getElement()?.firstElementChild;                  // sound waves from the camera
+  if (el) [0, 350, 700].forEach(ms => setTimeout(() => { const w = document.createElement('span'); w.className = 'wave'; el.appendChild(w); setTimeout(() => w.remove(), 1700); }, ms));
+  $('callPill').classList.remove('on'); void $('callPill').offsetWidth; $('callPill').classList.add('on');
+  setTimeout(() => $('callPill').classList.remove('on'), 2200);
+  if (!S.alarm) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return; }
+  const t = AC.currentTime + .02; [0, .55, 1.15].forEach(dt => bark(t + dt));
+}
+function checkDeterrent(f, prev) {             // while playing or stepping forward: call, then wait 4 s per deer
+  if (f < prev) { for (const k in lastCall) delete lastCall[k]; CALLS = 0; return; }
+  if (f !== prev + 1) return;
+  for (const tr of T) {
+    const r = latest(tr.rows, f);
+    if (r && f - r.f <= 4 && deters(r) && (lastCall[tr.id] == null || f - lastCall[tr.id] >= 8)) { lastCall[tr.id] = f; alarmCall(); break; }
+  }
 }
 
 /* ---------------- loop ---------------- */
@@ -616,7 +680,7 @@ function tick(now) {
   if (S.playing && !drag) { S.t += dt * D.fps * S.speed; if (S.t >= N - 1) { S.t = 0; } }
   const f = Math.min(N - 1, Math.floor(S.t + 1e-6));
   if (f !== S.f) {
-    S.f = f; showFrame(f); drawOverlay(f); drawMapFrame(f); drawPanels(f);
+    const prev = S.f; S.f = f; checkDeterrent(f, prev); showFrame(f); drawOverlay(f); drawMapFrame(f); drawPanels(f);
     $('frameText').textContent = `Frame ${f} / ${N - 1}`;
     $('clock').innerHTML = `${mmss(f / D.fps)} <small>/ ${mmss((N - 1) / D.fps)}</small>`;
   }

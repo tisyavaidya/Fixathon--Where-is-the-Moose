@@ -55,8 +55,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .how b { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--display);
   background: rgba(255,181,71,.14); color: var(--amber); }
 .intro-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.globe-tag { position: absolute; right: 30px; bottom: 30px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
+.globe-tag { position: absolute; right: 30px; bottom: 74px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
 .globe-tag b { display: block; color: var(--text); font: 600 15px var(--display); }
+.farm { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.farm .dot { position: absolute; inset: 0; border-radius: 50%; background: var(--amber); border: 2.5px solid #fff; box-shadow: 0 0 16px var(--amber); }
+.farm .pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--amber); animation: fping 1.8s cubic-bezier(0,0,.2,1) infinite; }
+.farm .lbl { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 5px 10px; border-radius: 10px;
+  background: rgba(10,16,14,.85); border: 1px solid rgba(255,181,71,.5); font: 600 12.5px var(--display); color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+.farm .lbl small { display: block; font: 500 11px Inter, sans-serif; color: #ffd79a; }
+@keyframes fping { to { transform: scale(3.4); opacity: 0; } }
 
 /* HUD */
 #hud { position: absolute; top: 18px; right: 18px; z-index: 6; display: flex; gap: 10px; align-items: flex-start; }
@@ -263,9 +270,14 @@ const map = new maplibregl.Map({
   container: 'map', center: [FARM[1] - 40, 32], zoom: 1.55, maxZoom: 20.5, attributionControl: false, fadeDuration: 0,
   style: { version: 8, projection: { type: 'globe' },
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 8, 0] },
-    sources: { sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Esri World Imagery' } },
+    sources: { sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Esri World Imagery' },
+               names: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Esri World Boundaries and Places',
+                        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] } },
     layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#050a09' } },
-             { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } }] },
+             { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } },
+             // country, region and place names; they fade out before a round so the guessing map stays clean
+             { id: 'names', type: 'raster', source: 'names', paint: { 'raster-fade-duration': 150,
+               'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 14, 1, 17, 0] } }] },
 });
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Frames: Flox' }), 'bottom-right');
 map.addControl(new maplibregl.ScaleControl({ maxWidth: 160, unit: 'metric' }), 'bottom-right');
@@ -293,6 +305,10 @@ map.on('load', () => {
 });
 map.on('rotate', () => { $('rose').style.transform = `rotate(${-map.getBearing()}deg)`; });
 $('compass').onclick = () => map.easeTo({ bearing: 0, duration: 600 });
+const farmEl = document.createElement('div'); farmEl.className = 'farm';
+farmEl.innerHTML = '<span class="pulse"></span><span class="dot"></span><span class="lbl">Sättra Gård, Sweden<small>🦌 the deer live here</small></span>';
+const farm = new maplibregl.Marker({ element: farmEl }).setLngLat([FARM[1], FARM[0]]).addTo(map);
+const showFarm = on => { farmEl.style.display = on ? '' : 'none'; };
 const setData = (src, feats) => map.getSource(src) && map.getSource(src).setData(fc(feats));
 
 /* ---------- the deer talk: lines, voice, sounds, confetti ---------- */
@@ -414,7 +430,7 @@ function startGame() {
   rounds = pick(); k = 0; total = 0; results = []; streak = 0; $('hStreak').className = 'streak'; SFX.start();
   $('dots').innerHTML = rounds.map(() => '<i></i>').join('');
   show('intro', false); show('globeTag', false); show('summary', false); $('stars').style.opacity = 0;
-  spinning = false; goRound(true);
+  spinning = false; showFarm(false); goRound(true);
 }
 function goRound(fromSpace) {
   clearRound(); phase = 'flying';
@@ -549,7 +565,7 @@ function endGame() {
   phase = 'summary'; show('card', false); show('hud', false); clearRound();
   ['cone', 'rings'].forEach(s => setData(s, []));
   map.flyTo({ center: [FARM[1], FARM[0] - 6], zoom: 1.7, duration: 5200, curve: 1.6, padding: { left: 0, right: 0, top: 0, bottom: 0 }, essential: true });
-  map.once('moveend', () => { spinning = true; $('stars').style.opacity = 1; });
+  map.once('moveend', () => { spinning = true; $('stars').style.opacity = 1; showFarm(true); });
   const max = rounds.length * 1000;
   const [rank, sub] = total >= .8 * max ? ['Deer whisperer', 'You read a fisheye lens like a map.'] : total >= .5 * max ? ['Sharp-eyed ranger', 'Most of your pins landed near the deer.']
     : total >= .25 * max ? ['Keen tracker', 'Distances in a fisheye lens are tricky. That is why we built this.'] : ['Lost in the woods', 'Hard, isn\'t it? That is exactly why the camera needs geometry.'];

@@ -6,7 +6,7 @@ Run it the night before: the venue may not reach the Overpass API.
 Keeps roads that cars use (motorway ... service, track), not footpaths or cycleways.
 Credit: "Roads © OpenStreetMap contributors (ODbL)".
 """
-import argparse, json, math, ssl, urllib.parse, urllib.request
+import argparse, json, math, os, ssl, urllib.parse, urllib.request
 
 ROADS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|" \
         "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
@@ -44,6 +44,7 @@ if osm is None:
 feats = [dict(type="Feature", properties=dict(osm_id=w["id"], highway=w["tags"].get("highway"), name=w["tags"].get("name")),
               geometry=dict(type="LineString", coordinates=[[p["lon"], p["lat"]] for p in w["geometry"]]))
          for w in osm.get("elements", []) if w.get("type") == "way" and len(w.get("geometry", [])) >= 2]
+os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
 json.dump(dict(type="FeatureCollection", features=feats,
                properties=dict(source="OpenStreetMap via Overpass", licence="ODbL", bbox=bbox)), open(a.out, "w"))
 kinds = {}

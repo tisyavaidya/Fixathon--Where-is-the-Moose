@@ -26,6 +26,7 @@ W, H, FPS = 1920, 1080, 2.0
 SWEREF = "EPSG:3006"
 MAX_GAP_FRAMES = 8          # a track stays on screen up to 4 s after its last box (B links across gaps up to 4 s)
 ALERT_M, APPROACH_MPS = 50.0, 0.2
+DETER_M, DETER_MPS = 75.0, 0.1                 # alarm call (deterrent): walking towards a road within 75 m
 BANDS = [(0, 10, "<10 m"), (10, 25, "10–25 m"), (25, 50, "25–50 m"), (50, math.inf, ">50 m")]
 PALETTE = ["#ff8c1a", "#2ec4ff", "#ff4f9a", "#7dff6b", "#ffd34d", "#b98cff", "#ff6b6b", "#4dffd2"]
 
@@ -495,7 +496,7 @@ class FloxApp:
             tracks=tracks, cam=dict(lat=c["lat"], lon=c["lon"], fitted=c["fitted"],
                                     rec=[rec.get("camera_lat"), rec.get("camera_lon")]),
             viewshed={str(r): [[round(a, 7), round(b, 7)] for a, b in p] for r, p in vs.items()}, range_labels=labels,
-            roads=roads, alert_m=ALERT_M, approach=APPROACH_MPS,
+            roads=roads, alert_m=ALERT_M, approach=APPROACH_MPS, deter_m=DETER_M, deter_mps=DETER_MPS,
             geometry="none" if self.geo is None else "stand-in" if self.stand_in else "real",
             boxes_source=self.boxes_source.split(":")[0], has_regions=bool(self.ellipses))
 

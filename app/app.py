@@ -114,7 +114,7 @@ eid = c2.selectbox("Clip", list(by_id), index=max(range(len(clips)), key=lambda 
 
 # ------------------------------------------------------------------ the player
 n_tracks = len(A.tracks.get(eid, {}))
-height = 70 + 56 + 470 + 14 + (104 + max(n_tracks, 1) * 22) + 14 + 108 + 12 + 168
+height = 70 + 112 + 470 + 14 + (104 + max(n_tracks, 1) * 22) + 14 + 108 + 12 + 168   # 112: alert + deterrent banners
 PAGE = os.path.join(ROOT, "app", "player.html")
 components.html(player(ss.version, eid, os.path.getmtime(PAGE)), height=height, scrolling=False)
 
