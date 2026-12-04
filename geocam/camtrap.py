@@ -9,10 +9,11 @@ from __future__ import annotations
 import csv, glob, json, os, re
 from collections import defaultdict
 
-ANIMAL_HEIGHT_M = {          # rough standing bbox heights (m), plausibility check only
-    "Vulpes vulpes": (0.35, 0.55), "Oryctolagus cuniculus": (0.15, 0.30),
-    "Dama dama": (0.75, 1.10), "Capreolus capreolus": (0.60, 0.90), "Cervus elaphus": (1.1, 1.6),
-    "Sus scrofa": (0.7, 1.0), "Homo sapiens": (1.55, 1.95),
+ANIMAL_HEIGHT_M = {          # rough HEAD-UP heights (m) = what a bbox spans; plausibility check only
+    # (shoulder heights read 20-30 % low against a box that includes the head)
+    "Vulpes vulpes": (0.45, 0.60), "Oryctolagus cuniculus": (0.18, 0.35),
+    "Dama dama": (1.00, 1.30), "Capreolus capreolus": (0.80, 1.00), "Cervus elaphus": (1.5, 2.0),
+    "Sus scrofa": (0.8, 1.1), "Homo sapiens": (1.55, 1.95),
 }
 
 
