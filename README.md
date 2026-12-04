@@ -4,11 +4,55 @@ Track 1 (Flox), Alternative A. We turn an ordinary trail camera into a measuring
 instrument. From one photo we put the animal on an aerial map and report its distance,
 size and direction of travel. No model training: a pretrained detector plus geometry.
 
-**Data:** Amsterdam Water Supply Dunes camera-trap pilots (Camtrap DP, Zenodo
+**Data:** the Flox edge-camera challenge clips (main), with the Amsterdam Water Supply Dunes camera-trap pilots as backup (Camtrap DP, Zenodo
 [10671148](https://zenodo.org/records/10671148), CC BY 4.0), with free Dutch aerial photos
 from PDOK Luchtfoto (CC BY 4.0).
 
-## Facts from the data paper that shape the method
+## Main dataset: Flox edge cameras (Sättra Gård)
+
+This is the organisers' own challenge data (`flox_challenge_a_pixel_to_gps`, 5 MB, kept out of
+git; put it in `data/`): 20 clips from 3 cameras, each with the camera's GPS position and
+compass heading, plus per-frame boxes from the Flox edge model.
+
+**What makes it hard:**
+- The lens is a fisheye.
+- Mounting height, tilt and field of view are unknown.
+- Position and heading were set by hand (a few metres and about 10° off).
+- There is no animal ground truth.
+
+**Our approach:** an equidistant fisheye model. Its focal length, heading, tilt, roll and
+height, plus a correction to the GPS position, are all fitted from 6–8 clicked ground
+landmarks. The recorded heading and position act only as soft priors.
+```
+# 1. clean background per camera (median over day clips removes the animals) - for clicking
+python scripts/flox_frames.py --data data/flox_challenge_a_pixel_to_gps --out data/flox_frames
+
+# 2. aerial photo in SWEREF 99 TM (EPSG:3006) around each camera (needs internet; check Esri licence,
+#    or use Lantmäteriet Ortofoto from Geotorget + scripts/crop_ortho.py)
+python scripts/fetch_esri.py --lat 59.412076 --lon 17.466778 --half 120 --out data/ortho_068
+
+# 3. click 6-8 GROUND landmarks (trunk bases, field edges, fence posts) in both views
+python scripts/click_calib.py --frame data/flox_frames/EDGE-001-000068_background.jpg \
+    --ortho data/ortho_068.png --world data/ortho_068.pgw --fisheye --out calib/EDGE-001-000068.json
+
+# 4. fit the fisheye camera + measure every box + track (heading, speed)
+python scripts/flox_measure.py --data data/flox_challenge_a_pixel_to_gps --camera EDGE-001-000068 \
+    --calib calib/EDGE-001-000068.json --ortho data/ortho_068 --out results/EDGE-001-000068
+
+# 5. app (reads Flox and dunes results alike)
+streamlit run app/app.py -- --results results
+```
+Before clicking: `tests/flox_mock_calib.py` produces a stand-in calibration, so the whole
+chain runs on the real clips. Its numbers are not results.
+
+**What to expect, from a simulated fisheye camera at about 1.1 m with 8 landmarks and 3 px noise:**
+- Points 3–40 m away land within about 1.5 m (median).
+- Far-field deer (about 60 m) get an uncertainty circle of about ±13 m.
+- So trust the forest cameras and the near field, and show σ on the map.
+
+The amsterdam-dunes pipeline below remains as a backup.
+
+## Backup dataset: Amsterdam dunes. Facts from the data paper that shape the method
 - **Camera height is known:** 30 cm (pilots 1–2); 30, 40 or 50 cm (pilot 3). Use it.
   It enables the 2-landmark calibration.
 - **Cameras this low look along the ground.** Position error grows fast with distance, so

@@ -12,12 +12,17 @@ class CameraResult:
         self.folder = folder
         self.cam = json.load(open(os.path.join(folder, "camera.json")))
         self.summary = json.load(open(os.path.join(folder, "summary.json")))
-        self.calib = GroundCalib.from_json(os.path.join(folder, "calib_fitted.json"))
+        self.is_flox = self.cam.get("type") == "flox"
+        if self.is_flox:
+            from .fisheye import FisheyeCalib
+            self.calib = FisheyeCalib.from_json(os.path.join(folder, "calib_fitted.json"))
+        else:
+            self.calib = GroundCalib.from_json(os.path.join(folder, "calib_fitted.json"))
         p = os.path.join(folder, "animals.csv")
         self.animals = list(csv.DictReader(open(p))) if os.path.getsize(p) else []
         p = os.path.join(folder, "accuracy.csv")
         self.accuracy = list(csv.DictReader(open(p))) if os.path.exists(p) else []
-        self.pkg = CamtrapPackage(self.cam["package"])
+        self.pkg = None if self.is_flox else CamtrapPackage(self.cam["package"])
         p = os.path.join(folder, "paired_summary.json")
         self.paired = json.load(open(p)) if os.path.exists(p) else None
 
@@ -35,8 +40,16 @@ class CameraResult:
     def burst_rows(self, burst_id):
         return sorted((r for r in self.animals if r["burst_id"] == burst_id), key=lambda r: r["timestamp"])
 
+    def _read_image(self, image_id):
+        if not self.is_flox:
+            return cv2.imread(self.pkg.image_path(image_id))
+        r = self.rows_for(image_id)[0]
+        cap = cv2.VideoCapture(os.path.join(self.cam["data"], r["video"]))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(r["frame_index"])); ok, img = cap.read()
+        return img
+
     def annotated_image(self, image_id):
-        img = cv2.imread(self.pkg.image_path(image_id))
+        img = self._read_image(image_id)
         for r in self.rows_for(image_id):
             x1, y1, x2, y2 = (int(float(r[k])) for k in ("x1", "y1", "x2", "y2"))
             ok = r["reliable"] == "True"

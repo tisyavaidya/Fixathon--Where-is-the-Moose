@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import streamlit as st
 import folium
 from streamlit_folium import st_folium
+import numpy as np
 from geocam.appdata import CameraResult
 
 ap = argparse.ArgumentParser(); ap.add_argument("--results", default="results")
@@ -56,7 +57,7 @@ with left:
 with right:
     lat0, lon0 = R.camera_latlon
     m = folium.Map(location=[lat0, lon0], zoom_start=20, max_zoom=22, tiles=None)
-    if basemap.startswith("PDOK"):
+    if basemap.startswith("PDOK") and not R.is_flox:
         folium.WmsTileLayer("https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0", layers="Actueel_orthoHR",
                             fmt="image/jpeg", name="PDOK", attr="Luchtfoto © Beeldmateriaal Nederland / PDOK (CC BY 4.0)",
                             max_zoom=22).add_to(m)
@@ -103,6 +104,11 @@ with st.expander("Accuracy (how much to trust the dot)", expanded=True):
               f"model: {s['model']}, {s['n_landmarks']} landmarks", delta_color="off")
     if s.get("two_landmark_median_m") is not None:
         a2.metric("With only 2 landmarks", f"{s['two_landmark_median_m']:.2f} m", "known camera height", delta_color="off")
+    if s.get("fitted_camera"):
+        fc = s["fitted_camera"]
+        a2.metric("Camera found from landmarks", f"{fc['height_m']:.2f} m high, tilt {fc['pitch_deg']:.0f}°",
+                  f"heading {fc['heading_fit_deg']:.0f}° (record {fc['heading_record_deg']}°), "
+                  f"GPS shift {np.hypot(*fc['camera_shift_m']):.1f} m", delta_color="off")
     if s.get("pnp_camera_vs_deployment_record"):
         p = s["pnp_camera_vs_deployment_record"]
         a3.metric("Camera found vs GPS record", f"{p['offset_m']} m", f"est. height {p['est_height_m']} m", delta_color="off")
@@ -110,5 +116,9 @@ with st.expander("Accuracy (how much to trust the dot)", expanded=True):
     st.dataframe(R.accuracy_table(), use_container_width=True, hide_index=True)
     st.caption("Errors are measured on clicked landmarks held out of the calibration, not on animals "
                "(no animal ground truth exists in this dataset). They grow quickly with distance for a camera this low.")
-st.caption("Data: Amsterdam Water Supply Dunes camera-trap pilots (Evans, Zilber & Kissling 2024, CC BY 4.0) · "
-           "Aerial: PDOK Luchtfoto (CC BY 4.0) · Detector: MegaDetector")
+if R.is_flox:
+    st.caption("Data: Flox edge cameras, Sättra Gård (Fixathon Track 1) · Aerial: Esri World Imagery (check licence) "
+               "or Lantmäteriet Ortofoto · Detections: Flox edge model")
+else:
+    st.caption("Data: Amsterdam Water Supply Dunes camera-trap pilots (Evans, Zilber & Kissling 2024, CC BY 4.0) · "
+               "Aerial: PDOK Luchtfoto (CC BY 4.0) · Detector: MegaDetector")

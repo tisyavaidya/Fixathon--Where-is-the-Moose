@@ -20,6 +20,7 @@ ap.add_argument("--frame", required=True); ap.add_argument("--ortho", required=T
 ap.add_argument("--world", required=True); ap.add_argument("--out", default="calib.json")
 ap.add_argument("--hfov", type=float, default=None, help="horizontal FOV (deg) of the camera at this resolution")
 ap.add_argument("--scale", type=float, default=0.6, help="display scale for big images")
+ap.add_argument("--fisheye", action="store_true", help="Flox fisheye cameras: only save the pairs (fit with flox_measure.py)")
 a = ap.parse_args()
 
 cam = cv2.imread(a.frame); orth = cv2.imread(a.ortho)
@@ -56,6 +57,10 @@ def save():
         print("need >= 4 pairs"); return
     mp = ortho_px_to_map(A, orth_pts)
     h, w = cam.shape[:2]
+    if a.fisheye:
+        json.dump(dict(H=np.eye(3).tolist(), origin=mp.mean(0).tolist(), img_size=[w, h], K=None,
+                       pairs=[np.asarray(cam_pts).tolist(), mp.tolist()]), open(a.out, "w"), indent=1)
+        print(f"saved {len(cam_pts)} fisheye pairs to {a.out} - now run scripts/flox_measure.py"); return
     if a.hfov:
         K = K_from_fov(w, h, a.hfov)
         c = GroundCalib.fit_pnp(cam_pts, mp, K, img_size=(w, h))
