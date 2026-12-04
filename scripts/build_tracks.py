@@ -16,9 +16,24 @@ Ground coordinates: metres east/north of the camera, SWEREF 99 TM (EPSG:3006).
 """
 import argparse, csv, json, math, os, sys
 from collections import defaultdict
+import itertools
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+try:
+    from scipy.optimize import linear_sum_assignment
+except ImportError:                       # exact fallback without scipy (fine for a handful of animals per frame)
+    def linear_sum_assignment(C):
+        C = np.asarray(C); n, m = C.shape
+        if n > m:
+            c, r = linear_sum_assignment(C.T); return r, c
+        if m > 9:                         # too many for brute force: greedy
+            rows, cols, used = [], [], set()
+            for i, j in sorted(((i, j) for i in range(n) for j in range(m)), key=lambda ij: C[ij]):
+                if i not in rows and j not in used:
+                    rows.append(i); cols.append(j); used.add(j)
+            return np.array(rows), np.array(cols)
+        best = min(itertools.permutations(range(m), n), key=lambda p: sum(C[i, p[i]] for i in range(n)))
+        return np.arange(n), np.array(best)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--boxes", required=True); ap.add_argument("--out", default="results/tracks.csv")
