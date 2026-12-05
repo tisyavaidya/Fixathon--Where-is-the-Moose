@@ -3,115 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deer life</title>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+<title>Track log</title>
+<!-- Track log for app.py: every deer track as a record (route, measurements, frame) plus rankings.
+     Data: FloxApp.deer_profiles() (geocam/floxapp.py), measured from results/tracks.csv; nothing here is made up. -->
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
 <style>
-:root { --bg: #f4f1e6; --card: #fbfaf4; --card2: #f3f5ec; --line: rgba(61,90,64,.08); --text: #3d5a40; --muted: #6f8571;
-  --amber: #e39a45; --coral: #dd7a58; --pink: #d6788f; --mint: #5e9c61; --strava: #fc5200; --display: Fraunces, Nunito, sans-serif; }
+:root { --card: #fbfaf4; --soft: #f3f5ec; --line: rgba(61,90,64,.12); --text: #3d5a40; --muted: #6f8571; --dim: #9aab98;
+  --accent: #6f9a6c; --warn: #a8433b; --display: Fraunces, Georgia, serif; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Nunito, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Nunito, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
-#app { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+#app { height: 100%; display: flex; flex-direction: column; gap: 12px; }
 
-/* ---------- tabs */
-.top { display: flex; align-items: center; gap: 12px; }
-.tabs { display: flex; gap: 6px; padding: 5px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.tab { padding: 9px 16px; border-radius: 12px; font-weight: 600; color: var(--muted); transition: all .25s; white-space: nowrap; }
-.tab:hover { color: var(--text); }
-.tab.on { color: #3d5a40; background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 8px 22px -8px rgba(221,122,88,.7); }
-.tab[data-t="strava"].on { background: linear-gradient(135deg, #e08a4a, var(--strava)); box-shadow: 0 8px 22px -8px rgba(252,82,0,.8); color: #fff; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+/* ---------- header: title, counts, camera filter */
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.top h2 { margin: 0; font: 600 21px var(--display); }
+.chip { padding: 4px 11px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
 .chip.warn { color: #9a5f22; border-color: rgba(227,154,69,.35); background: rgba(227,154,69,.08); }
 .sp { flex: 1; }
-.iconbtn { width: 38px; height: 38px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; font-size: 16px; }
-.iconbtn:hover { border-color: rgba(227,154,69,.5); }
-.view { flex: 1; min-height: 0; display: none; }
-.view.on { display: flex; animation: fadein .45s ease; }
-@keyframes fadein { from { opacity: 0; transform: translateY(8px); } }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d5e0cc transparent; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.seg button { padding: 5px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.seg button.on { background: var(--accent); color: #fbfaf4; }
 
-/* ---------- strava: paged 2x2 grid of activities + one leaderboard at a time (no scrolling) */
-#strava { gap: 18px; }
-.feedwrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.feed { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; }
-.act-card { background: #fffef9; color: #3d5a40; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
-  min-height: 0; overflow: hidden; box-shadow: 0 12px 30px -22px rgba(47,74,51,.45); animation: fadein .4s both; }
-.act-card .hd { display: flex; gap: 10px; align-items: center; }
-.act-card .av { width: 38px; height: 38px; border-radius: 50%; background-size: cover; background-position: center; flex: none; }
-.act-card .nm { font-weight: 700; font-size: 13.5px; }
-.act-card .meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.act-card h4 { margin: 0; font: 600 17px/1.2 var(--display); }
-.act-card .desc { font-size: 12.5px; color: #6f8571; margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.act-card .stats { display: flex; gap: 22px; }
-.act-card .stats div { display: flex; flex-direction: column; }
-.act-card .stats small { font-size: 10.5px; color: var(--muted); }
-.act-card .stats b { font-size: 16px; font-weight: 700; }
-.act-card .stats b em { font-size: 11.5px; font-style: normal; color: var(--muted); margin-left: 2px; font-weight: 500; }
-.act-card .media { flex: 1; min-height: 70px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 6px; border-radius: 12px; overflow: hidden; }
-.act-card .media svg { width: 100%; height: 100%; display: block; background: #eef2e4; }
-.act-card .media .ph { background-size: cover; background-position: center; }
-.badges { display: flex; gap: 6px; overflow: hidden; white-space: nowrap; }
-.badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #fbefe2; color: #a8662a; }
-.badge.flag { background: #fbe6e3; color: #a8433b; }
-.pager { align-self: center; display: flex; align-items: center; gap: 14px; padding: 5px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 20px -14px rgba(47,74,51,.5); }
-.pager button { width: 32px; height: 32px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 18px; }
-.pager button:hover:not(:disabled) { border-color: rgba(94,139,95,.6); color: #5e8b5f; }
+/* ---------- log: 2x2 records per page + rankings */
+.body { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.logwrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.log { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; }
+.rec { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 13px 15px; display: flex; flex-direction: column;
+  gap: 8px; min-height: 0; overflow: hidden; animation: fadein .35s both; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } }
+.rec .hd { display: flex; gap: 10px; align-items: center; }
+.rec .av { width: 36px; height: 36px; border-radius: 10px; background-size: cover; background-position: center; flex: none; border: 2px solid var(--c); }
+.rec .nm { font: 600 16px var(--display); display: flex; align-items: center; gap: 7px; }
+.rec .nm i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.rec .meta { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec .sum { font-size: 12.5px; color: var(--muted); margin-top: -2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 12px; }
+.grid div { display: flex; flex-direction: column; min-width: 0; }
+.grid small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.grid b { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid b em { font-size: 11px; font-style: normal; color: var(--muted); margin-left: 2px; font-weight: 500; }
+.flag { font-size: 11.5px; color: var(--warn); background: rgba(168,67,59,.07); border: 1px solid rgba(168,67,59,.2); border-radius: 8px; padding: 3px 8px; }
+.media { flex: 1; min-height: 60px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 6px; border-radius: 10px; overflow: hidden; }
+.media svg { width: 100%; height: 100%; display: block; background: #eef2e4; }
+.media .ph { background-size: cover; background-position: center; }
+.pager { align-self: center; display: flex; align-items: center; gap: 12px; padding: 4px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+.pager button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); font-size: 17px; }
+.pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .pager button:disabled { opacity: .35; cursor: default; }
-.pager .dots { display: flex; gap: 6px; }
-.pager .dots i { width: 7px; height: 7px; border-radius: 50%; background: #b9c8ae; cursor: pointer; transition: all .25s; }
-.pager .dots i.on { width: 20px; border-radius: 4px; background: #6f9a6c; }
-.pager .lbl { font-size: 12px; color: var(--muted); min-width: 92px; text-align: center; }
-.boards { width: 340px; flex: none; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-.btabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.btabs button { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); background: #f3f5ec; border: 1px solid var(--line); }
-.btabs button.on { background: #6f9a6c; border-color: #6f9a6c; color: #fbfaf4; }
-.board h4 { margin: 4px 0 2px; font: 600 17px var(--display); }
-.board .sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
-.row { display: grid; grid-template-columns: 22px 34px 1fr auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.row:hover .rn { color: #5e8b5f; }
-.row .rk { font: 700 13px var(--display); color: var(--muted); text-align: center; }
-.row .ra { width: 34px; height: 34px; border-radius: 50%; background-size: cover; background-position: center; }
-.row .rn { font-weight: 600; transition: color .2s; }
-.row .rn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
-.row .rv { font: 700 14px var(--display); }
-.board.flagged .note { font-size: 12px; color: #a8433b; margin-top: 8px; }
+.pager .lbl { font-size: 12px; color: var(--muted); min-width: 140px; text-align: center; }
 .hl { animation: hl 1.8s; }
-@keyframes hl { 0%, 60% { box-shadow: 0 0 0 3px #6f9a6c; } }
+@keyframes hl { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } }
 
-#toast { position: absolute; left: 50%; bottom: 28px; transform: translate(-50%, 40px); opacity: 0; z-index: 60; background: #e9efe2; border: 1px solid var(--line); padding: 11px 18px; border-radius: 14px;
-  transition: all .35s cubic-bezier(.2,1.4,.4,1); box-shadow: 0 20px 40px -14px rgba(47,74,51,0.36); pointer-events: none; font-weight: 500; max-width: 560px; text-align: center; }
-#toast.on { transform: translate(-50%, 0); opacity: 1; }
-#confetti { position: absolute; inset: 0; pointer-events: none; z-index: 70; }
+.ranks { width: 330px; flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ranks h3 { margin: 0; font: 600 17px var(--display); }
+.rtabs { display: flex; flex-wrap: wrap; gap: 5px; }
+.rtabs button { padding: 4px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); background: var(--soft); border: 1px solid var(--line); }
+.rtabs button.on { background: var(--accent); border-color: var(--accent); color: #fbfaf4; }
+.rsub { font-size: 12px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 18px 30px 1fr auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.row:hover .rn { color: var(--accent); }
+.row .rk { font-size: 12.5px; font-weight: 700; color: var(--dim); text-align: right; }
+.row .ra { width: 30px; height: 30px; border-radius: 8px; background-size: cover; background-position: center; }
+.row .rn { font-weight: 700; font-size: 13px; transition: color .2s; }
+.row .rn small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.row .rv { font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.note { font-size: 11.5px; color: var(--muted); margin-top: auto; }
+.empty { color: var(--muted); font-size: 13px; padding: 20px; }
 </style>
 </head>
 <body>
 <div id="app">
   <div class="top">
-    <div class="tabs">
-      <button class="tab on" data-t="strava">🏃 Deer Strava</button>
-    </div>
+    <h2>Track log</h2>
     <span class="chip" id="cnt"></span>
+    <span class="chip warn" id="geochip" title="Positions come from the stand-in camera model until the real geometry lands">Stand-in geometry · numbers not final</span>
     <span class="sp"></span>
-    <span class="chip warn" id="geochip" title="Positions come from the stand-in camera model until the real geometry lands">⚠ Stand-in geometry · numbers not final</span>
-    <button class="iconbtn" id="mute" title="Sound on/off">🔊</button>
+    <div class="seg" id="camf"></div>
   </div>
-
-  <!-- ===================== strava -->
-  <div class="view on" id="strava">
-    <div class="feedwrap">
-      <div class="feed" id="feed"></div>
-      <div class="pager"><button id="prev" title="Previous (←)">‹</button><div class="dots" id="dots"></div>
-        <span class="lbl" id="plbl"></span><button id="next" title="Next (→)">›</button></div>
+  <div class="body">
+    <div class="logwrap">
+      <div class="log" id="log"></div>
+      <div class="pager"><button id="prev" title="Previous (←)">‹</button><span class="lbl" id="plbl"></span><button id="next" title="Next (→)">›</button></div>
     </div>
-    <div class="boards panel" id="boards"></div>
+    <div class="ranks" id="ranks"></div>
   </div>
-
 </div>
-
-<div id="toast"></div>
-<canvas id="confetti"></canvas>
 
 <script>
 const D = __DATA__;
@@ -119,108 +97,25 @@ const deer = D.deer.filter(p => p.crop);
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 if (D.geometry === 'real') $('#geochip').style.display = 'none';
-$('#cnt').textContent = `${deer.length} deer · real tracks`;
 
 // ------------------------------------------------------------------ helpers
-function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
-const pick = (a, r) => a[Math.floor((r ? r() : Math.random()) * a.length)];
-const hour = p => +p.time_local.slice(11, 13);
 const hhmm = p => p.time_local.slice(11, 16);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = p => `${+p.time_local.slice(8, 10)} ${MON[+p.time_local.slice(5, 7) - 1]} ${p.time_local.slice(0, 4)}`;
-const kmh = v => (v * 3.6).toFixed(1);
-const glitch = p => p.stats.top_mps > 14 || p.stats.avg_mps > 8;      // a real deer tops out around 50 km/h
-const pace = p => { const s = p.stats; if (s.walked_m < 2 || !s.secs) return '—';
-  const m = s.secs / s.walked_m * 1000 / 60; if (m > 600) return `${Math.round(m / 60)} h`; return `${Math.floor(m)}:${String(Math.round(m % 1 * 60)).padStart(2, '0')}`; };
 const camName = p => `${p.site.replace(/^\w/, c => c.toUpperCase())} camera`;
-const ll = p => `${p.last[0].toFixed(5)}° N, ${p.last[1].toFixed(5)}° E`;
-const compass = h => h == null ? 'nowhere in particular' : ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(h / 45) % 8];
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const dir = h => h == null ? null : COMPASS[Math.round(h / 45) % 8];
+const MAX_MPS = 14;                                   // ~50 km/h: faster than a deer can run -> position error
+const implausible = p => p.stats.top_mps > MAX_MPS || p.stats.avg_mps > 8;
+const ms = v => v == null ? '—' : v < 10 ? v.toFixed(2) : v.toFixed(1);
 
-function traits(p) {
-  const s = p.stats, t = [];
-  if (glitch(p)) t.push('glitch');
-  if (s.road_m != null && s.road_m < 25) t.push('road');
-  if (!glitch(p) && s.top_mps >= 3) t.push('fast');
-  if (s.still_pct >= 85) t.push('statue');
-  if (p.night) t.push('night');
-  if (s.near_cam_m < 6) t.push('closecam');
-  if (s.near_cam_m > 40) t.push('far');
-  if (!glitch(p) && s.walked_m >= 20) t.push('walker');
-  t.push('default');
-  return t;
-}
-function fill(str, p) {
-  const s = p.stats;
-  return str.replace(/\{(\w+)\}/g, (_, k) => ({
-    name: p.name, NAME: p.name.toUpperCase(), road: s.road || 'the road', ROAD: (s.road || 'the road').toUpperCase(), road_m: s.road_m, near: s.near_cam_m,
-    far: s.far_cam_m, walked: s.walked_m, secs: s.secs, still: s.still_pct, top: kmh(s.top_mps), avg: s.avg_mps, hhmm: hhmm(p),
-    site: p.site, SITE: p.site.toUpperCase(), dir: compass(s.heading), alerts: s.alerts, pace: pace(p), cam: p.label })[k] ?? k);
+function summary(p) {
+  const s = p.stats, d = dir(s.heading);
+  const move = s.still_pct >= 85 ? `Mostly stationary (${s.still_pct} % of boxes)` : `Moved ${s.walked_m} m in ${s.secs} s${d ? `, heading ${d}` : ''}`;
+  return `${move}. ${s.boxes} detections, mean detector score ${s.score}.`;
 }
 
-// ------------------------------------------------------------------ sound (synth, no files)
-let AC = null, muted = false;
-const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
-function tone(f0, f1, dur, type = 'sine', vol = .15, delay = 0) {
-  if (muted) return; const a = ac(), t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
-}
-function whoosh(up) { if (muted) return; const a = ac(), n = a.sampleRate * .25, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
-  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = 'bandpass';
-  f.frequency.setValueAtTime(up ? 600 : 1800, a.currentTime); f.frequency.exponentialRampToValueAtTime(up ? 2400 : 400, a.currentTime + .25);
-  g.gain.value = .35; s.connect(f).connect(g).connect(a.destination); s.start(); }
-const SFX = {
-  like: () => { whoosh(true); tone(660, 990, .15, 'triangle', .12, .05); },
-  nope: () => { whoosh(false); tone(300, 140, .2, 'square', .05); },
-  match: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f * 1.01, .35, 'triangle', .13, i * .09)),
-  sad: () => { tone(392, 370, .25, 'triangle', .1); tone(330, 262, .5, 'triangle', .1, .22); },
-  press: () => { for (let i = 0; i < 7; i++) tone(90 + i * 20, 60, .07, 'square', .07, i * .1); tone(1200, 1800, .3, 'sine', .08, .8); },
-};
-$('#mute').onclick = () => { muted = !muted; $('#mute').textContent = muted ? '🔇' : '🔊'; };
-
-function toast(html, ms = 2600) { const t = $('#toast'); t.innerHTML = html; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); }
-
-// confetti
-const cv = $('#confetti'), cx = cv.getContext('2d'); let parts = [];
-function confetti(colors = ['#d6788f', '#e39a45', '#5e9c61', '#5a9fc4', '#fff'], hearts = false) {
-  cv.width = innerWidth; cv.height = innerHeight;
-  parts = parts.slice(-120); const run = parts.length > 0;
-  for (let i = 0; i < 140; i++) parts.push({ t: 0, x: innerWidth / 2, y: innerHeight * .45, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 4,
-    r: Math.random() * 6 + 4, c: pick(colors), a: Math.random() * 6, va: (Math.random() - .5) * .3, h: hearts && Math.random() < .5 });
-  if (!run) { last = performance.now(); requestAnimationFrame(drawConfetti); }
-}
-let last = 0;
-function drawConfetti(now) {
-  const k = Math.min(4, (now - last) / 16.7); last = now;
-  cx.clearRect(0, 0, cv.width, cv.height);
-  parts = parts.filter(q => q.y < cv.height + 30 && q.t < 150);
-  for (const q of parts) { q.t += k; q.x += q.vx * k; q.y += q.vy * k; q.vy += .4 * k; q.vx *= .99; q.a += q.va * k;
-    cx.save(); cx.translate(q.x, q.y); cx.rotate(q.a); cx.fillStyle = q.c;
-    if (q.h) { cx.font = `${q.r * 3}px serif`; cx.fillText('💗', 0, 0); } else cx.fillRect(-q.r / 2, -q.r / 4, q.r, q.r / 2); cx.restore(); }
-  if (parts.length) requestAnimationFrame(drawConfetti); else cx.clearRect(0, 0, cv.width, cv.height);
-}
-
-// ------------------------------------------------------------------ tabs
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.t));
-});
-
-// ================================================================== STRAVA
-function title(p) {
-  if (glitch(p)) return 'Suspicious Teleport 🚩';
-  if (p.stats.still_pct >= 90) return 'Standing Meditation 🧘';
-  const h = hour(p);
-  return h < 5 || h >= 21 ? 'Night Shift 🌙' : h < 10 ? 'Morning Graze ☀️' : h < 14 ? 'Lunch Loiter 🥗' : h < 18 ? 'Afternoon Amble 🍂' : 'Evening Zoomies 🌆';
-}
-const CAPTION = {
-  glitch: 'GPS was being weird today. Definitely ran {top} km/h though. Definitely.', road: 'Route went a bit close to {road}. Won\'t happen again (it will).',
-  fast: 'Legs felt amazing. Sorry to whoever was watching the camera.', statue: 'Recovery day. Stood. Thought about grass.',
-  night: 'Night run with headlamp (it was the camera\'s infrared).', closecam: 'Posed for the camera at {near} m. Content is content.',
-  far: 'Kept my distance. Social battery: low.', walker: 'Long slow distance. Grass break every metre.', default: 'Easy shuffle around the {site}.',
-};
+// route in metres east/north of the camera, north up, with a scale bar
 function routeSVG(p) {
   const P = p.en, xs = P.map(q => q[0]), ys = P.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -231,80 +126,88 @@ function routeSVG(p) {
   for (let gx = Math.floor((cxm - Wd / 2 / sc) / step) * step; X(gx) < Wd; gx += step) grid += `<line x1="${X(gx)}" y1="0" x2="${X(gx)}" y2="${Hd}"/>`;
   for (let gy = Math.floor((cym - Hd / 2 / sc) / step) * step; Y(gy) > 0; gy += step) grid += `<line x1="0" y1="${Y(gy)}" x2="${Wd}" y2="${Y(gy)}"/>`;
   const d = P.map((q, i) => `${i ? 'L' : 'M'}${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join('');
-  const s0 = P[0], s1 = P[P.length - 1], len = 4000;
+  const s0 = P[0], s1 = P[P.length - 1];
   return `<svg viewBox="0 0 ${Wd} ${Hd}" preserveAspectRatio="xMidYMid slice">
     <rect width="${Wd}" height="${Hd}" fill="#eef2e4"/><g stroke="#dbe4d2" stroke-width="1">${grid}</g>
-    <path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="${d}" fill="none" stroke="${glitch(p) ? '#c4122f' : '#e8833a'}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${len}" stroke-dashoffset="${len}">
-      <animate attributeName="stroke-dashoffset" from="${len}" to="0" dur="2.2s" fill="freeze"/></path>
-    <circle cx="${X(s0[0])}" cy="${Y(s0[1])}" r="5" fill="#4f9a55" stroke="#fff" stroke-width="2"/>
-    <circle cx="${X(s1[0])}" cy="${Y(s1[1])}" r="5" fill="#3d5a40" stroke="#fff" stroke-width="2"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${d}" fill="none" stroke="${implausible(p) ? '#a8433b' : p.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${X(s0[0])}" cy="${Y(s0[1])}" r="4.5" fill="#fbfaf4" stroke="#3d5a40" stroke-width="2"><title>start</title></circle>
+    <circle cx="${X(s1[0])}" cy="${Y(s1[1])}" r="4.5" fill="#3d5a40" stroke="#fff" stroke-width="2"><title>end</title></circle>
     <g transform="translate(12 ${Hd - 14})"><rect x="-4" y="-14" width="${step * sc + 8}" height="22" rx="4" fill="rgba(251,250,244,.85)"/>
       <line x1="0" x2="${step * sc}" y1="0" y2="0" stroke="#3d5a40" stroke-width="2"/><text x="${step * sc / 2}" y="-3" font-size="10" text-anchor="middle" fill="#3d5a40" font-family="Nunito">${step} m</text></g>
     <text x="${Wd - 14}" y="20" font-size="12" font-weight="700" text-anchor="middle" fill="#3d5a40" font-family="Nunito">N</text>
     <path d="M${Wd - 14} 24 l-4 10 h8z" fill="#3d5a40"/></svg>`;
 }
-const legit = deer.filter(p => !glitch(p));
-const BOARDS = [
-  ['⚡ Meadow Sprint', 'Top speed, km/h', [...legit].sort((a, b) => b.stats.top_mps - a.stats.top_mps), p => kmh(p.stats.top_mps), 'KOM Meadow Sprint'],
-  ['🥾 The Long Haul', 'Distance walked in one clip', [...legit].sort((a, b) => b.stats.walked_m - a.stats.walked_m), p => `${p.stats.walked_m} m`, 'Long Haul champion'],
-  ['🗿 Statue Challenge', 'Share of the clip spent standing still', [...deer].sort((a, b) => b.stats.still_pct - a.stats.still_pct || b.stats.secs - a.stats.secs), p => `${p.stats.still_pct}%`, 'Statue of the Year'],
-  ['📸 Paparazzi Magnet', 'Closest to the camera', [...deer].sort((a, b) => a.stats.near_cam_m - b.stats.near_cam_m), p => `${p.stats.near_cam_m} m`, 'Paparazzi Magnet'],
-  ['🛣️ Living on the Edge', 'Closest to a road (lower is scarier)', [...deer].filter(p => p.stats.road_m != null).sort((a, b) => a.stats.road_m - b.stats.road_m), p => `${p.stats.road_m} m`, 'Edge Lord'],
-];
-function badges(p) {
-  const out = [];
-  BOARDS.forEach(([n, , list, , prize]) => { const i = list.indexOf(p); if (i === 0) out.push(`🏆 ${prize}`); else if (i > 0 && i < 3) out.push(`${i === 1 ? '🥈' : '🥉'} ${n.slice(2).trim()}`); });
-  return out;
-}
-const PER = 4, FEED = [...deer].sort((a, b) => b.time_local.localeCompare(a.time_local));
-const PAGES = Math.max(1, Math.ceil(FEED.length / PER));
-let page = 0, board = 0;
-function cardHTML(p, i) {
-  const s = p.stats, t = traits(p);
-  const bd = badges(p).map(b => `<span class="badge">${b}</span>`).join('') + (glitch(p) ? '<span class="badge flag">🚩 Flagged: over 50 km/h</span>' : '');
-  return `<div class="act-card" id="a-${p.id}" style="animation-delay:${i * .06}s">
-    <div class="hd"><div class="av" style="background-image:url(${p.crop})"></div><div style="min-width:0"><div class="nm">${esc(p.name)}</div>
-      <div class="meta">${day(p)} at ${hhmm(p)} · ${camName(p)}</div></div></div>
-    <h4>${title(p)}</h4><div class="desc">${esc(fill(CAPTION[t[0]], p))}</div>
-    <div class="stats"><div><small>Distance</small><b>${s.walked_m}<em>m</em></b></div><div><small>Time</small><b>${s.secs}<em>s</em></b></div>
-      <div><small>Pace</small><b>${pace(p)}<em>/km</em></b></div><div><small>Top speed</small><b>${kmh(s.top_mps)}<em>km/h</em></b></div></div>
-    ${bd ? `<div class="badges">${bd}</div>` : ''}
+
+function recHTML(p, i) {
+  const s = p.stats;
+  return `<div class="rec" id="r-${p.id}" style="--c:${p.color};animation-delay:${i * .05}s">
+    <div class="hd"><div class="av" style="background-image:url(${p.crop})"></div><div style="min-width:0">
+      <div class="nm"><i></i>Deer ${esc(p.label)}</div>
+      <div class="meta">${camName(p)} · ${day(p)}, ${hhmm(p)} · ${p.night ? 'night (infrared)' : 'day'}</div></div></div>
+    <div class="sum">${esc(summary(p))}</div>
+    <div class="grid">
+      <div><small>Distance walked</small><b>${s.walked_m}<em>m</em></b></div>
+      <div><small>Duration</small><b>${s.secs}<em>s</em></b></div>
+      <div><small>Average speed</small><b>${ms(s.avg_mps)}<em>m/s</em></b></div>
+      <div><small>Top speed</small><b>${ms(s.top_mps)}<em>m/s</em></b></div>
+      <div><small>From camera</small><b>${s.near_cam_m}–${s.far_cam_m}<em>m</em></b></div>
+      <div title="${esc(s.road || '')}"><small>Nearest road</small><b>${s.road_m == null ? '—' : s.road_m}<em>${s.road_m == null ? '' : 'm'}</em></b></div>
+      <div><small>Standing still</small><b>${s.still_pct}<em>%</em></b></div>
+      <div><small>Road alerts</small><b>${s.alerts}</b></div>
+    </div>
+    ${implausible(p) ? `<div class="flag">Speed above ${MAX_MPS} m/s is not physically plausible for a deer: likely a position error near the horizon.</div>` : ''}
     <div class="media">${routeSVG(p)}<div class="ph" style="background-image:url(${p.shot || p.crop})"></div></div></div>`;
 }
+
+// ------------------------------------------------------------------ camera filter + pages
+const PER = 4;
+const cams = [...new Set(deer.map(p => p.camera))].sort();
+let camSel = 'all', list = [], page = 0, rank = 0;
+function filtered() { return [...deer].filter(p => camSel === 'all' || p.camera === camSel).sort((a, b) => b.time_local.localeCompare(a.time_local)); }
+$('#camf').innerHTML = [['all', 'All cameras']].concat(cams.map(c => [c, `${camName(deer.find(p => p.camera === c))} ${c.slice(-3)}`]))
+  .map(([k, t]) => `<button data-c="${k}" class="${k === 'all' ? 'on' : ''}">${esc(t)}</button>`).join('');
+document.querySelectorAll('#camf button').forEach(b => b.onclick = () => {
+  camSel = b.dataset.c; document.querySelectorAll('#camf button').forEach(x => x.classList.toggle('on', x === b));
+  showPage(0); showRank(rank);
+});
 function showPage(k, hlId) {
-  page = Math.max(0, Math.min(PAGES - 1, k));
-  $('#feed').innerHTML = FEED.slice(page * PER, page * PER + PER).map(cardHTML).join('');
-  $('#dots').innerHTML = Array.from({ length: PAGES }, (_, i) => `<i class="${i === page ? 'on' : ''}" data-p="${i}" title="Page ${i + 1}"></i>`).join('');
-  document.querySelectorAll('#dots i').forEach(d => d.onclick = () => showPage(+d.dataset.p));
-  $('#plbl').textContent = `${page * PER + 1}–${Math.min(FEED.length, page * PER + PER)} of ${FEED.length} walks`;
-  $('#prev').disabled = page === 0; $('#next').disabled = page === PAGES - 1;
-  if (hlId) { const a = document.getElementById('a-' + hlId); if (a) a.classList.add('hl'); }
-}
-function showBoard(k) {
-  board = k;
-  const flagged = deer.filter(glitch).sort((a, b) => b.stats.top_mps - a.stats.top_mps);
-  const tabs = BOARDS.map(b => b[0]).concat(flagged.length ? ['🚩 Flagged'] : []);
-  const row = (p, i, v, rk) => `<div class="row" data-id="${p.id}"><span class="rk">${rk || ['🥇', '🥈', '🥉'][i] || i + 1}</span>
-      <span class="ra" style="background-image:url(${p.crop})"></span><span class="rn">${esc(p.name)}<small>${camName(p)} · ${hhmm(p)}</small></span><span class="rv">${v}</span></div>`;
-  let body;
-  if (k < BOARDS.length) { const [n, sub, list, val] = BOARDS[k];
-    body = `<h4>${n}</h4><div class="sub">${sub}</div>${list.slice(0, 5).map((p, i) => row(p, i, val(p))).join('')}`; }
-  else body = `<h4>🚩 Flagged activities</h4><div class="sub">Faster than a deer can run (over 50 km/h)</div>
-      ${flagged.slice(0, 5).map((p, i) => row(p, i, kmh(p.stats.top_mps), '🚩')).join('')}
-      <div class="note">Not cheating deer: far-away hooves near the horizon jump metres between frames. The app flags it automatically.</div>`;
-  $('#boards').innerHTML = `<div class="btabs">${tabs.map((t, i) => `<button class="${i === k ? 'on' : ''}" data-b="${i}" title="${t}">${t.split(' ')[0]}</button>`).join('')}</div>
-    <div class="board ${k >= BOARDS.length ? 'flagged' : ''}">${body}</div>`;
-  document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => showBoard(+b.dataset.b));
-  document.querySelectorAll('#boards .row').forEach(r => r.onclick = () => showPage(Math.floor(FEED.findIndex(p => p.id === r.dataset.id) / PER), r.dataset.id));
-}
-function renderStrava() {
-  $('#prev').onclick = () => showPage(page - 1); $('#next').onclick = () => showPage(page + 1);
-  addEventListener('keydown', e => { if (e.key === 'ArrowLeft') showPage(page - 1); if (e.key === 'ArrowRight') showPage(page + 1); });
-  showPage(0); showBoard(0);
+  list = filtered();
+  const pages = Math.max(1, Math.ceil(list.length / PER));
+  page = Math.max(0, Math.min(pages - 1, k));
+  $('#log').innerHTML = list.length ? list.slice(page * PER, page * PER + PER).map(recHTML).join('') : '<div class="empty">No tracks for this camera.</div>';
+  $('#plbl').textContent = list.length ? `${page * PER + 1}–${Math.min(list.length, page * PER + PER)} of ${list.length} tracks` : '0 tracks';
+  $('#prev').disabled = page === 0; $('#next').disabled = page >= pages - 1;
+  $('#cnt').textContent = `${list.length} tracks · ${camSel === 'all' ? cams.length + ' cameras' : '1 camera'}`;
+  if (hlId) { const r = document.getElementById('r-' + hlId); if (r) r.classList.add('hl'); }
 }
 
-renderStrava();
+// ------------------------------------------------------------------ rankings (plausible tracks only for speed and distance)
+const RANKS = [
+  ['Fastest', 'Top speed (m/s), plausible tracks only', l => l.filter(p => !implausible(p)).sort((a, b) => b.stats.top_mps - a.stats.top_mps), p => `${ms(p.stats.top_mps)} m/s`],
+  ['Longest distance', 'Distance walked within one clip', l => l.filter(p => !implausible(p)).sort((a, b) => b.stats.walked_m - a.stats.walked_m), p => `${p.stats.walked_m} m`],
+  ['Most stationary', 'Share of detections standing still', l => [...l].sort((a, b) => b.stats.still_pct - a.stats.still_pct || b.stats.secs - a.stats.secs), p => `${p.stats.still_pct} %`],
+  ['Closest to camera', 'Nearest approach to the camera', l => [...l].sort((a, b) => a.stats.near_cam_m - b.stats.near_cam_m), p => `${p.stats.near_cam_m} m`],
+  ['Closest to road', 'Nearest approach to a mapped road', l => l.filter(p => p.stats.road_m != null).sort((a, b) => a.stats.road_m - b.stats.road_m), p => `${p.stats.road_m} m`],
+  ['Data flags', `Implausible speeds (over ${MAX_MPS} m/s): position errors, not animals`, l => l.filter(implausible).sort((a, b) => b.stats.top_mps - a.stats.top_mps), p => `${ms(p.stats.top_mps)} m/s`],
+];
+function showRank(k) {
+  rank = k;
+  const [name, sub, sel, val] = RANKS[k], rows = sel(filtered()).slice(0, 6);
+  $('#ranks').innerHTML = `<h3>Rankings</h3>
+    <div class="rtabs">${RANKS.map(([n], i) => `<button class="${i === k ? 'on' : ''}" data-k="${i}">${n}</button>`).join('')}</div>
+    <div class="rsub">${sub}</div>
+    <div>${rows.length ? rows.map((p, i) => `<div class="row" data-id="${p.id}"><span class="rk">${i + 1}</span>
+      <span class="ra" style="background-image:url(${p.crop})"></span><span class="rn">Deer ${esc(p.label)}<small>${camName(p)} · ${day(p)}, ${hhmm(p)}</small></span>
+      <span class="rv">${val(p)}</span></div>`).join('') : '<div class="rsub" style="padding:8px 0">None.</div>'}</div>
+    <div class="note">All values are measured from the tracks (results/tracks.csv). Click a row to open its record.</div>`;
+  document.querySelectorAll('.rtabs button').forEach(b => b.onclick = () => showRank(+b.dataset.k));
+  document.querySelectorAll('#ranks .row').forEach(r => r.onclick = () => showPage(Math.floor(list.findIndex(p => p.id === r.dataset.id) / PER), r.dataset.id));
+}
+
+$('#prev').onclick = () => showPage(page - 1); $('#next').onclick = () => showPage(page + 1);
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') showPage(page - 1); if (e.key === 'ArrowRight') showPage(page + 1); });
+showPage(0); showRank(0);
 </script>
 </body>
 </html>

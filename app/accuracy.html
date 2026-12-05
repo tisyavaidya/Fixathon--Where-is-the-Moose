@@ -17,14 +17,16 @@ html, body { margin: 0; background: transparent; color: var(--ink); font: 14px/1
 .fact b { display: block; font: 600 20px Fraunces, Georgia, serif; }
 .fact span { font-size: 12px; color: var(--muted); }
 .cams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-.cam { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 12px; }
+.cam { background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 18px; padding: 12px 16px 12px; }
+.cam .track { background: color-mix(in srgb, var(--c) 12%, #fbfaf4); }
+.cam h3::before { content: ''; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 2px; }
 .cam h3 { margin: 0; font: 600 17px Fraunces, Georgia, serif; }
 .cam .how { font-size: 12.5px; color: var(--muted); margin: 2px 0 10px; }
 .row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; height: 30px; position: relative; }
 .row .lab { font-size: 12.5px; font-weight: 700; }
 .row .lab small { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); line-height: 1; }
 .track { position: relative; height: 14px; border-radius: 4px; background: var(--track); }
-.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--bar); }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--c, var(--bar)); }
 .val.in { color: #fbfaf4; padding: 0 6px 0 0; transform: translate(-100%, -50%); }
 .val { position: absolute; top: 50%; transform: translateY(-50%); font: 700 12.5px Nunito, sans-serif; color: var(--ink); padding-left: 6px; white-space: nowrap; }
 .none { font-size: 12px; color: var(--muted); font-style: italic; }
@@ -45,6 +47,11 @@ html, body { margin: 0; background: transparent; color: var(--ink); font: 14px/1
 <script>
 const D = __DATA__;
 const $ = s => document.querySelector(s);
+// one fixed colour per camera (by serial, so it never moves with order); validated for colour-blind separation
+const CAM_COLORS = ['#0e8f86', '#d0703a', '#8a62c0'];
+const serial = c => c.name.slice(-6);
+const SERIALS = D.cams.map(serial).sort();
+const camColor = c => CAM_COLORS[SERIALS.indexOf(serial(c)) % CAM_COLORS.length];
 const BANDS = [['0-10m', '0–10 m', 'close'], ['10-25m', '10–25 m', 'nearby'], ['25-50m', '25–50 m', 'far'], ['50-100m', '50–100 m', 'very far']];
 const vals = D.cams.flatMap(c => BANDS.map(([k]) => c.bands[k] && c.bands[k].map)).filter(v => v != null);
 const MAX = Math.max(20, Math.ceil(Math.max(...vals) / 20) * 20);      // one shared scale for all cameras
@@ -56,7 +63,7 @@ if (D.lens) html += `<div class="facts">
   <div class="fact"><b>${D.lens.fov}°</b><span>the fisheye sees across</span></div>
   <div class="fact"><b>${D.lens.lines}</b><span>straight trunks and tree lines used to measure the lens</span></div>
   <div class="fact"><b>±${D.lens.f_pct}%</b><span>left over in the lens measurement</span></div></div>`;
-html += '<div class="cams">' + D.cams.map((c, ci) => `<div class="cam">
+html += '<div class="cams">' + D.cams.map((c, ci) => `<div class="cam" style="--c:${camColor(c)}">
   <h3>${c.name}</h3>
   <div class="how">Mounted ${c.height} m up, tilted ${c.tilt}° down · measured with ${c.boxes} deer as rulers</div>
   ${BANDS.map(([k, lab, word], bi) => { const b = c.bands[k];

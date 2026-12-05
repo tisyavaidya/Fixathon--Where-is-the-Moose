@@ -74,9 +74,9 @@ def player(version, event_id, page_mtime):
         return f.read().replace("__DATA__", data.replace("</", "<\\/"))
 
 
-@st.cache_data(max_entries=2, show_spinner="Waking up the deer…")
+@st.cache_data(max_entries=2, show_spinner="Loading the track log…")
 def deerlife(version, page_mtime):
-    """Deer life page: every track as a Strava-style activity, with leaderboards."""
+    """Track log page: every deer track as a record (route, measurements, frame), with rankings."""
     data = json.dumps(load(version).deer_profiles(), separators=(",", ":"))
     with open(os.path.join(ROOT, "app", "deerlife.html")) as f:
         return f.read().replace("__DATA__", data.replace("</", "<\\/"))
@@ -103,15 +103,15 @@ with open(os.path.join(ROOT, "app", "fawn.svg")) as _f:
     FAWN = _f.read()
 c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div class="brand-name">Deer locator</div>'
             '<div class="brand-sub">Flox · Sättra Gård</div></div></div>', unsafe_allow_html=True)
-mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Deer life"], default="Explore", key="mode") or "Explore"
+mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Track log"], default="Explore", key="mode") or "Explore"
 if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
              use_container_width=True):
     ss.version += 1; st.cache_data.clear(); st.rerun()
-if mode == "Deer life":
+if mode == "Track log":
     LIFE = os.path.join(ROOT, "app", "deerlife.html")
     components.html(deerlife(ss.version, os.path.getmtime(LIFE)), height=780, scrolling=False)
     st.markdown('<div class="foot">Photos and camera positions: Flox · Imagery: Esri World Imagery · Roads: © OpenStreetMap '
-                'contributors (ODbL). Every number is from the deer\'s real track; the personalities are made up.</div>',
+                'contributors (ODbL). Every value is measured from the deer\'s track (results/tracks.csv).</div>',
                 unsafe_allow_html=True)
     st.stop()
 if mode == "Guess the deer":
@@ -155,6 +155,14 @@ def geojson_zip(version):
     return buf.getvalue()
 
 
+@st.cache_data(max_entries=4, show_spinner="Drawing every day path…")
+def paths_html(version, camera):
+    from extras.export_geojson import load_tables
+    from extras.path_map import map_html
+    events, tracks, _ = load_tables(RESULTS, DATA)
+    return map_html(A, tracks, events, camera)
+
+
 with c4.popover("⬇ Export", use_container_width=True, help="Download positions as GeoJSON (WGS84) for GIS or Flox's systems"):
     st.markdown("**GeoJSON (WGS84)**  \nCamera, viewshed, one line per deer track, every box with its 90 % region.")
     try:
@@ -167,6 +175,13 @@ with c4.popover("⬇ Export", use_container_width=True, help="Download positions
     except Exception as e:                       # the export must never take the player down
         st.caption(f"Export unavailable: {type(e).__name__}: {e}")
     st.caption("Same files as `extras/export_geojson.py`. Open them in QGIS or geojson.io.")
+    st.markdown("**Paths map (HTML)**  \nEvery day clip of this camera on one aerial map, with a density layer.")
+    try:
+        st.download_button("All day paths, this camera (.html)", paths_html(ss.version, cam), file_name=f"paths_{cam}.html",
+                           mime="text/html", use_container_width=True)
+    except Exception as e:
+        st.caption(f"Paths map unavailable: {type(e).__name__}: {e}")
+    st.caption("Same map as `extras/path_map.py`; open it in a browser.")
 
 # ------------------------------------------------------------------ accuracy and sources
 def accuracy_view(acc, unc, cameras):
@@ -205,18 +220,23 @@ def accuracy_page(version, page_mtime):
         return f.read().replace("__DATA__", json.dumps(view, separators=(",", ":")).replace("</", "<\\/")), len(view["cams"])
 
 
-with st.expander("How much to trust the dots"):
+with st.container(key="trust"):
+    st.markdown('<div class="trust-head"><span class="trust-eyebrow">Accuracy</span>'
+                '<h2>How much to trust the dots</h2>'
+                '<p>How far a dot on the map can be from where the deer really stood, per camera and distance.</p></div>',
+                unsafe_allow_html=True)
     ACC = os.path.join(ROOT, "app", "accuracy.html")
     page = accuracy_page(ss.version, os.path.getmtime(ACC))
     if page:
         components.html(page[0], height=170 + 220 * ((page[1] + 2) // 3), scrolling=False)
     else:
         st.caption("Waiting for results/accuracy.json from the geometry track (scripts/pipeline.py --stage accuracy).")
-    if A.clean_summary:
-        cs = [r for r in A.clean_summary if r["camera"] == cam]
-        st.caption(f"Box cleaning for this camera: {sum(r['kept'] for r in cs)} of {sum(r['boxes'] for r in cs)} edge-model "
-                   "boxes kept (dropped: score under 0.5, outside the image circle, night glare).")
-    st.caption(f"Geometry: {os.path.relpath(A.geo_path, ROOT) if A.geo_path else 'none yet'} · Boxes: {A.boxes_source} · "
-               f"Tracks: {A.tracks_source or 'none yet'}")
+    with st.expander("Data sources"):
+        if A.clean_summary:
+            cs = [r for r in A.clean_summary if r["camera"] == cam]
+            st.caption(f"Box cleaning for this camera: {sum(r['kept'] for r in cs)} of {sum(r['boxes'] for r in cs)} edge-model "
+                       "boxes kept (dropped: score under 0.5, outside the image circle, night glare).")
+        st.caption(f"Geometry: {os.path.relpath(A.geo_path, ROOT) if A.geo_path else 'none yet'} · Boxes: {A.boxes_source} · "
+                   f"Tracks: {A.tracks_source or 'none yet'}")
 st.markdown('<div class="foot">Clips, camera positions and boxes: Flox · Aerial imagery: Esri World Imagery · '
             'Roads and streets: © OpenStreetMap contributors (ODbL)</div>', unsafe_allow_html=True)

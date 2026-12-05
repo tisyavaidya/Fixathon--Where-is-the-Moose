@@ -32,15 +32,20 @@ To judge distance: rings every 10 m labelled along the camera's view line, a sca
 camera to the mouse. Each deer has a name and teases you in a speech bubble; a hint (−150) tells its distance band;
 close guesses in a row earn a streak bonus; spot-on guesses get confetti. Sounds can be muted (🔊).
 
-**Deer life** (`app/deerlife.html`, data from `FloxApp.deer_profiles()`): every tracked deer as a Strava-style
-activity, with real numbers from its track (distance walked, pace, top speed, closest approach to the camera and to a
-road) and a route map, four to a page with arrows (or ← →), next to one leaderboard at a time. Speeds over 50 km/h are flagged automatically as geometry errors (stand-in
-lens model near the horizon), not deer.
+**Track log** (`app/deerlife.html`, data from `FloxApp.deer_profiles()`): every tracked deer as a record: camera, date, day or
+night, a short summary, eight measurements from its track (distance walked, duration, average and top speed in m/s, distance
+from the camera, nearest road, time standing still, road alerts), the route and the frame. Four records to a page (‹ › or ← →),
+a camera filter, and rankings (fastest, longest, most stationary, closest to camera or road, data flags); clicking a row opens
+that record. Top speeds over 14 m/s are flagged as geometry errors (stand-in lens model near the horizon), not deer.
 
-**How much to trust the dots** (`app/accuracy.html`, below the player): one card per camera with how high and
-tilted it is, how many deer measured it, and a bar per distance band for how far a map dot can be from the real
-spot 9 times out of 10 (`results/accuracy.json`, plus the typical shaded-region size from
-`results/uncertainty/summary.json` on hover).
+**How much to trust the dots** (`app/accuracy.html`, below the player, always open): one card per camera with how
+high and tilted it is, how many deer measured it, and a bar per distance band for how far a map dot can be from the
+real spot 9 times out of 10 (`results/accuracy.json`, plus the typical shaded-region size from
+`results/uncertainty/summary.json` on hover). Each camera has its own colour (teal, terracotta, violet, fixed by
+serial number and checked for colour-blind separation); box cleaning and file sources sit in "Data sources".
+
+**⬇ Export** (top row, next to Reload): the current clip as GeoJSON, every clip as a zip of GeoJSON files
+(`extras/export_geojson.py`), and the map of every day path of the selected camera as HTML (`extras/path_map.py`).
 
 The app reads the other tracks' files when they exist and says what is still missing:
 
