@@ -114,7 +114,7 @@ c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div c
             '<div class="brand-sub">Flox edge cameras · Sättra Gård</div></div></div>', unsafe_allow_html=True)
 mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Track log", "Heat map"], default="Explore", key="mode") or "Explore"
 DEV = True                                  # always show reload and data sources
-if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
+if c3.button("↻ Reload", help="Refresh the data",
              use_container_width=True):
     ss.version += 1; st.cache_data.clear(); st.rerun()
 if mode == "Track log":
