@@ -72,6 +72,14 @@ def player(version, event_id, page_mtime):
         return f.read().replace("__DATA__", data.replace("</", "<\\/"))
 
 
+@st.cache_data(max_entries=2, show_spinner="Waking up the deer…")
+def deerlife(version, page_mtime):
+    """Deer life page: dating profiles, Strava activities and a tabloid front page, built from every track."""
+    data = json.dumps(load(version).deer_profiles(), separators=(",", ":"))
+    with open(os.path.join(ROOT, "app", "deerlife.html")) as f:
+        return f.read().replace("__DATA__", data.replace("</", "<\\/"))
+
+
 @st.cache_data(max_entries=2, show_spinner="Setting up the game…")
 def game(version, page_mtime):
     """The guessing game page: globe intro plus a pool of rounds from every camera."""
@@ -88,13 +96,20 @@ A = load(ss.version)
 cams = sorted(A.cameras, key=lambda c: (A.cameras[c]["site"] != "sattra_gard_field", c))   # field camera first
 cam_label = {c: f"{A.cameras[c]['site'].replace('sattra_gard_', '').replace('_', ' ').capitalize()} camera · "
                 f"{c[-6:]} · facing {A.cameras[c]['camera_heading_deg']}°" for c in cams}
-c0, cm, c1, c2, c3 = st.columns([1.0, 1.05, 1.25, 1.45, 0.5], vertical_alignment="bottom")
+c0, cm, c1, c2, c3 = st.columns([0.95, 1.45, 1.15, 1.35, 0.45], vertical_alignment="bottom")
 c0.markdown('<div class="brand"><div class="brand-logo">🦌</div><div><div class="brand-name">Deer locator</div>'
             '<div class="brand-sub">Flox · Sättra Gård</div></div></div>', unsafe_allow_html=True)
-mode = cm.segmented_control("Mode", ["Explore", "Guess the deer"], default="Explore", key="mode") or "Explore"
+mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Deer life"], default="Explore", key="mode") or "Explore"
 if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
              use_container_width=True):
     ss.version += 1; st.cache_data.clear(); st.rerun()
+if mode == "Deer life":
+    LIFE = os.path.join(ROOT, "app", "deerlife.html")
+    components.html(deerlife(ss.version, os.path.getmtime(LIFE)), height=780, scrolling=False)
+    st.markdown('<div class="foot">Photos and camera positions: Flox · Imagery: Esri World Imagery · Roads: © OpenStreetMap '
+                'contributors (ODbL). Every number is from the deer\'s real track; the personalities are made up.</div>',
+                unsafe_allow_html=True)
+    st.stop()
 if mode == "Guess the deer":
     GAME = os.path.join(ROOT, "app", "game.html")
     components.html(game(ss.version, os.path.getmtime(GAME)), height=820, scrolling=False)

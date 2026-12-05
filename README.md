@@ -40,6 +40,15 @@ To judge distance: rings every 10 m labelled along the camera's view line, a sca
 camera to the mouse. Each deer has a name and teases you in a speech bubble; a hint (−150) tells its distance band;
 close guesses in a row earn a streak bonus; spot-on guesses get confetti. Sounds can be muted (🔊).
 
+**Deer life** (`app/deerlife.html`, data from `FloxApp.deer_profiles()`): every tracked deer, with real numbers from
+its track (distance walked, speed, closest approach to the camera and to a road, time standing still) and a made-up
+personality to go with them.
+- **Deer Dating:** swipe through profile cards. A match shows a chat and the deer's route on the aerial map.
+- **Deer Strava:** each track as an activity, with a route map, pace, kudos and leaderboards. Speeds over 50 km/h are
+  flagged automatically as geometry errors (stand-in lens model near the horizon), not deer.
+- **The Sättra Times:** a spinning tabloid front page for any deer, with its last known GPS position. Can be downloaded
+  as a PNG for slides.
+
 The app reads the other tracks' files when they exist and says what is still missing:
 
 | From | File |

@@ -419,6 +419,88 @@ class FloxApp:
                 region=None if not reg else [[round(la, 7), round(lo, 7)] for lo, la in reg["geometry"]["coordinates"][0]]))
         return dict(rounds=out, W=W, H=H, geometry="none" if self.geo is None else "stand-in" if self.stand_in else "real")
 
+    # ------------------------------------------------------------- deer life (dating, Strava, tabloid)
+    NAMES = ["Astrid", "Björn", "Freja", "Sven", "Greta", "Olof", "Maja", "Nils", "Ingrid", "Lasse", "Elsa", "Sixten",
+             "Tove", "Bosse", "Saga", "Ebbe", "Linnea", "Gustav", "Signe", "Harald", "Wilma", "Folke", "Ylva", "Torsten",
+             "Klara", "Arvid", "Hedda", "Ludde", "Majken", "Viggo", "Siri", "Egon", "Alva", "Rune", "Selma", "Knut", "Dagny"]
+
+    def deer_profiles(self, width=760, quality=76, min_rows=3):
+        """One profile per deer track, JSON-ready, for the 'Deer life' page: a portrait crop, a wider shot, the
+        route (lat/lon and metres east/north of the camera), and stats from the track rows: distance walked, time,
+        pace, top speed, closest approach to the camera and to the nearest road, time spent standing still."""
+        import base64
+
+        def jpg(img, q=quality):
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, q])
+            return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
+
+        def fin(*v):
+            return all(isinstance(x, (int, float)) and math.isfinite(x) for x in v)
+
+        out = []
+        for eid in sorted(self.tracks, key=lambda e: self.events.get(e, {}).get("event_time_local", "")):
+            e = self.events.get(eid)
+            if not e:
+                continue
+            cam = e["device_serial"]; rec = self.cameras.get(cam, {})
+            night = next((rs[0].get("night") == "True" for (k, _), rs in self.boxes_at.items() if k == eid and rs), False)
+            for tid, rs in sorted(self.tracks[eid].items(), key=lambda kv: kv[1][0]["frame_index"]):
+                ok = [r for r in rs if fin(r["lat"], r["east_m"])]
+                if len(ok) < min_rows:
+                    continue
+                # route, smoothed over 3 boxes so box jitter does not count as walking
+                E = np.array([r["east_m"] for r in ok]); N = np.array([r["north_m"] for r in ok])
+                k = np.ones(3) / 3
+                Es = np.convolve(np.pad(E, 1, mode="edge"), k, "valid"); Ns = np.convolve(np.pad(N, 1, mode="edge"), k, "valid")
+                walked = float(np.sum(np.hypot(np.diff(Es), np.diff(Ns))))
+                secs = (ok[-1]["frame_index"] - ok[0]["frame_index"]) / FPS
+                sp = [r["speed_mps"] for r in ok if fin(r["speed_mps"])]
+                hd = [r["heading_deg"] for r in ok if fin(r["heading_deg"], r["speed_mps"]) and r["speed_mps"] > 0.15]
+                road = [(self.road_status(cam, r), r) for r in ok]
+                road = [(s, r) for s, r in road if s]
+                near = min(road, key=lambda sr: sr[0]["dist_m"]) if road else None
+                still = sum(1 for r in ok if str(r.get("static")) == "True" or (fin(r["speed_mps"]) and r["speed_mps"] < 0.15))
+                # portrait: the most confident box
+                best = max((r for r in ok if self._box_for(eid, tid, r["frame_index"])), key=lambda r: r["score"], default=None)
+                crop = shot = None
+                if best is not None:
+                    img = self.frame(eid, best["frame_index"])
+                    if img is not None:
+                        x1, y1, x2, y2 = self._box_for(eid, tid, best["frame_index"])
+                        s = max(x2 - x1, y2 - y1) * 2.2 + 50
+                        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+                        a, b = int(max(0, min(W - s, cx - s / 2))), int(max(0, min(H - s, cy - s / 2)))
+                        crop = jpg(cv2.resize(img[b:b + int(s), a:a + int(s)], (420, 420), interpolation=cv2.INTER_CUBIC))
+                        sw = min(W, max(s * 3.2, 900)); sh = sw * 9 / 16
+                        a2, b2 = int(max(0, min(W - sw, cx - sw / 2))), int(max(0, min(H - sh, cy - sh / 2)))
+                        shot = jpg(cv2.resize(img[b2:b2 + int(sh), a2:a2 + int(sw)], (width, int(width * 9 / 16)),
+                                              interpolation=cv2.INTER_AREA))
+                c = self.cam_pos[cam]
+                out.append(dict(
+                    id=tid, label=short(tid), event_id=eid, camera=cam, color=self.track_color[tid],
+                    site=rec.get("site", "").replace("sattra_gard_", "").replace("_", " "),
+                    heading=rec.get("camera_heading_deg"), time_local=e.get("event_time_local", ""), night=bool(night),
+                    cam=[c["lat"], c["lon"]], crop=crop, shot=shot,
+                    route=[[round(r["lat"], 7), round(r["lon"], 7)] for r in ok],
+                    en=[[round(float(x), 2), round(float(y), 2)] for x, y in zip(Es, Ns)],
+                    last=[round(ok[-1]["lat"], 7), round(ok[-1]["lon"], 7)],
+                    stats=dict(
+                        walked_m=round(walked, 1), secs=round(secs, 1), boxes=len(ok),
+                        avg_mps=round(walked / secs, 2) if secs > 0 else 0.0,
+                        top_mps=round(max(sp), 2) if sp else 0.0,
+                        near_cam_m=round(min(r["dist_m"] for r in ok), 1), far_cam_m=round(max(r["dist_m"] for r in ok), 1),
+                        still_pct=round(100 * still / len(ok)),
+                        heading=round(float(np.degrees(np.arctan2(np.mean(np.sin(np.radians(hd))), np.mean(np.cos(np.radians(hd))))) % 360))
+                        if hd else None,
+                        road_m=round(near[0]["dist_m"], 1) if near else None, road=near[0]["road"] if near else None,
+                        road_ll=[round(v, 7) for v in near[0]["road_latlon"]] if near else None,
+                        closing=round(max((s["closing_mps"] for s, _ in road if fin(s["closing_mps"])), default=0.0), 2),
+                        alerts=sum(1 for s, _ in road if s["alert"]),
+                        score=round(float(np.mean([r["score"] for r in ok if fin(r["score"])] or [0])), 2))))
+        for i, p in enumerate(out):
+            p["name"] = self.NAMES[i % len(self.NAMES)] + ("" if i < len(self.NAMES) else f" {i // len(self.NAMES) + 1}")
+        return dict(deer=out, geometry="none" if self.geo is None else "stand-in" if self.stand_in else "real")
+
     # ------------------------------------------------------------- one clip for the browser
     def bundle(self, event_id, width=1280, quality=74, roads_within_m=700):
         """Everything the browser player needs for one clip, JSON-ready: JPEG frames (base64), boxes per track,
