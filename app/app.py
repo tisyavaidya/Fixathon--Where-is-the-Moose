@@ -122,6 +122,11 @@ if mode == "Deer life":
     st.stop()
 if mode == "Guess the deer":
     GAME = os.path.join(ROOT, "app", "game.html")
+    st.markdown("""<style>   /* the game fits the window: no page scroll */
+      html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section.main { overflow: hidden !important; }
+      .block-container, [data-testid="stMainBlockContainer"] { padding-bottom: .4rem !important; }
+      [data-testid="stIFrame"], iframe[title="st.iframe"] { height: calc(100vh - 175px) !important; min-height: 420px; }
+    </style>""", unsafe_allow_html=True)
     components.html(game(ss.version, os.path.getmtime(GAME)), height=820, scrolling=False)
     st.markdown('<div class="foot">Frames and camera positions: Flox · Imagery: Esri World Imagery · '
                 'Globe: MapLibre GL. Answers are the model\'s positions, not surveyed ground truth.</div>',
