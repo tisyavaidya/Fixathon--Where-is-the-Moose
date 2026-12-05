@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- "How much to trust the dots" for app.py: per camera, how far off a dot on the map can be (90 % of the time),
+     by distance from the camera. Data: results/accuracy.json (geometry) + results/uncertainty/summary.json (tracks),
+     shaped by app.py accuracy_view(). -->
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+:root { --ink: #3d5a40; --muted: #6f8571; --line: rgba(61,90,64,.12); --card: #fbfaf4; --bar: #6f9a6c; --track: #e9efe2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--ink); font: 14px/1.45 Nunito, system-ui, sans-serif; }
+.lead { font: 600 17px/1.35 Fraunces, Georgia, serif; margin: 2px 0 12px; }
+.lead b { color: #5e8b5f; }
+.facts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.fact { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; }
+.fact b { display: block; font: 600 20px Fraunces, Georgia, serif; }
+.fact span { font-size: 12px; color: var(--muted); }
+.cams { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.cam { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 12px; }
+.cam h3 { margin: 0; font: 600 17px Fraunces, Georgia, serif; }
+.cam .how { font-size: 12.5px; color: var(--muted); margin: 2px 0 10px; }
+.row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; height: 30px; position: relative; }
+.row .lab { font-size: 12.5px; font-weight: 700; }
+.row .lab small { display: block; font-weight: 400; font-size: 10.5px; color: var(--muted); line-height: 1; }
+.track { position: relative; height: 14px; border-radius: 4px; background: var(--track); }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--bar); }
+.val.in { color: #fbfaf4; padding: 0 6px 0 0; transform: translate(-100%, -50%); }
+.val { position: absolute; top: 50%; transform: translateY(-50%); font: 700 12.5px Nunito, sans-serif; color: var(--ink); padding-left: 6px; white-space: nowrap; }
+.none { font-size: 12px; color: var(--muted); font-style: italic; }
+.row.hit { cursor: default; border-radius: 8px; }
+.row.hit:hover { background: rgba(111,154,108,.08); }
+.most { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.most b { color: var(--ink); }
+.note { margin-top: 12px; font-size: 12px; color: var(--muted); }
+#tip { position: fixed; z-index: 10; max-width: 300px; pointer-events: none; opacity: 0; transition: opacity .12s;
+  background: #fffef9; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 12.5px;
+  box-shadow: 0 10px 24px -12px rgba(47,74,51,.45); }
+#tip b { color: #3d5a40; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="tip"></div>
+<script>
+const D = __DATA__;
+const $ = s => document.querySelector(s);
+const BANDS = [['0-10m', '0–10 m', 'close'], ['10-25m', '10–25 m', 'nearby'], ['25-50m', '25–50 m', 'far'], ['50-100m', '50–100 m', 'very far']];
+const vals = D.cams.flatMap(c => BANDS.map(([k]) => c.bands[k] && c.bands[k].map)).filter(v => v != null);
+const MAX = Math.max(20, Math.ceil(Math.max(...vals) / 20) * 20);      // one shared scale for all cameras
+const near = D.cams.map(c => c.bands['0-10m'] && c.bands['0-10m'].map).filter(v => v != null);
+const nearTxt = near.length ? `about <b>${Math.round(Math.max(...near))} m</b>` : 'a few metres';
+
+let html = `<div class="lead">A deer close to a camera lands within ${nearTxt} of the right spot on the map. The farther away it stands, the less exact the dot.</div>`;
+if (D.lens) html += `<div class="facts">
+  <div class="fact"><b>${D.lens.fov}°</b><span>the fisheye sees across</span></div>
+  <div class="fact"><b>${D.lens.lines}</b><span>straight trunks and tree lines used to measure the lens</span></div>
+  <div class="fact"><b>±${D.lens.f_pct}%</b><span>left over in the lens measurement</span></div></div>`;
+html += '<div class="cams">' + D.cams.map((c, ci) => `<div class="cam">
+  <h3>${c.name}</h3>
+  <div class="how">Mounted ${c.height} m up, tilted ${c.tilt}° down · measured with ${c.boxes} deer as rulers</div>
+  ${BANDS.map(([k, lab, word], bi) => { const b = c.bands[k];
+    if (!b || b.map == null) return `<div class="row"><div class="lab">${lab}<small>${word}</small></div><div class="none">no deer seen this far</div></div>`;
+    const w = 100 * b.map / MAX;
+    return `<div class="row hit" data-c="${ci}" data-b="${bi}"><div class="lab">${lab}<small>${word}</small></div>
+      <div class="track"><div class="fill" style="width:${w}%"></div><span class="val${w > 80 ? ' in' : ''}" style="left:${w}%">±${b.map < 10 ? b.map.toFixed(1) : Math.round(b.map)} m</span></div></div>`; }).join('')}
+  ${c.median != null ? `<div class="most">Most deer here stand about <b>${Math.round(c.median)} m</b> from the camera.</div>` : ''}
+</div>`).join('') + '</div>';
+html += `<div class="note">Bars: how far a dot on the map can be from the real spot, 9 times out of 10 (scale 0–${MAX} m, same for every camera).
+  These are predictions from the calibration, not checked against surveyed positions yet. The biggest remaining unknown is which way each camera points (±10°).</div>`;
+$('#root').innerHTML = html;
+
+const tip = $('#tip');
+document.querySelectorAll('.row.hit').forEach(r => {
+  r.onmousemove = e => {
+    const c = D.cams[+r.dataset.c], [k, lab] = BANDS[+r.dataset.b], b = c.bands[k];
+    tip.innerHTML = `<b>${c.name}, deer ${lab} away</b><br>9 times out of 10 the dot is within <b>${b.map} m</b> of the real spot.` +
+      (b.range != null ? ` The distance from the camera alone is off by at most <b>${b.range} m</b>${b.range_pct != null ? ` (${Math.round(b.range_pct)} %)` : ''}; the rest comes from the camera's direction and GPS.` : '') +
+      (b.region ? `<br>Typical shaded region on the map: ${b.region}.` : '');
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  r.onmouseleave = () => tip.style.opacity = 0;
+});
+</script>
+</body>
+</html>

@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <!-- "Guess the deer": a spinning globe flies down to Sättra Gård; each round shows one real Flox frame with one
      deer, the player clicks where it stands, and the model's position is revealed. Data: FloxApp.game_pool(). -->
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <style>
-:root { --bg: #050a09; --text: #eaf2ec; --muted: #8fa59a; --dim: #5d7268; --line: rgba(255,255,255,.1);
-  --amber: #ffb547; --coral: #ff7a59; --mint: #3ee6b0; --red: #ff4d5e; --sky: #6cc6ff;
-  --display: 'Space Grotesk', Inter, system-ui, sans-serif; }
+:root { --bg: #eef0e4; --text: #3d5a40; --muted: #6f8571; --dim: #9aab98; --line: rgba(61,90,64,.1);
+  --amber: #e39a45; --coral: #dd7a58; --mint: #5e9c61; --red: #d45f55; --sky: #5a9fc4;
+  --display: Fraunces, Nunito, system-ui, sans-serif; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Nunito, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; }
-#wrap { position: relative; height: 100vh; border-radius: 22px; overflow: hidden; background: var(--bg); border: 1px solid rgba(255,255,255,.07); }
+#wrap { position: relative; height: 100vh; border-radius: 22px; overflow: hidden; background: var(--bg); border: 1px solid rgba(61,90,64,.07); }
 #map { position: absolute; inset: 0; }
 #map canvas { outline: none; }
 .stars { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.5s;
@@ -23,37 +23,37 @@ button { font: inherit; color: inherit; cursor: pointer; }
     radial-gradient(1px 1px at 55% 30%, #fff6, transparent), radial-gradient(1.5px 1.5px at 22% 88%, #fff7, transparent),
     radial-gradient(1px 1px at 66% 86%, #fff8, transparent), radial-gradient(1px 1px at 92% 34%, #fff6, transparent),
     radial-gradient(1px 1px at 6% 52%, #fff7, transparent), radial-gradient(1px 1px at 44% 8%, #fff6, transparent); }
-.maplibregl-ctrl-attrib { background: rgba(8,12,11,.7) !important; color: #8fa59a !important; font-size: 10px; }
-.maplibregl-ctrl-attrib a { color: #b9cbc1 !important; }
+.maplibregl-ctrl-attrib { background: rgba(251,250,244,.7) !important; color: #6f8571 !important; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #6f8571 !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
-.glass { background: rgba(10,16,14,.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+.glass { background: rgba(251,250,244,.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 80px -30px rgba(47,74,51,0.36); }
 .fade { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
 .hidden { opacity: 0; pointer-events: none; transform: translateY(14px); }
-.btn { border: 0; border-radius: 14px; padding: 13px 22px; font-weight: 600; font-size: 15px; color: #10130f;
-  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 12px 30px -10px rgba(255,122,89,.8);
+.btn { border: 0; border-radius: 14px; padding: 13px 22px; font-weight: 600; font-size: 15px; color: #3d5a40;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 12px 30px -10px rgba(221,122,88,.8);
   transition: transform .15s, opacity .2s, filter .2s; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; }
 .btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
 .btn:disabled { opacity: .35; transform: none; cursor: not-allowed; box-shadow: none; }
-.btn.ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.btn.ghost { background: rgba(61,90,64,.06); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
 .grad { background: linear-gradient(90deg, var(--amber), var(--coral) 45%, var(--mint) 90%); background-size: 200% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: flow 8s ease-in-out infinite alternate; }
 @keyframes flow { to { background-position: 100% 0; } }
 .warnchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
-  color: #ffd79a; border: 1px solid rgba(255,181,71,.35); background: rgba(255,181,71,.08); }
+  color: #9a5f22; border: 1px solid rgba(227,154,69,.35); background: rgba(227,154,69,.08); }
 .warnchip i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 
 /* intro */
 #intro { position: absolute; left: 56px; top: 50%; transform: translateY(-50%); width: 470px; padding: 34px 34px 30px; z-index: 5; }
 #intro.hidden { transform: translate(-20px, -50%); }
 #intro h1 { margin: 12px 0 12px; font: 700 44px/1.02 var(--display); letter-spacing: -.03em; }
-#intro p { color: #c5d4cb; margin: 0 0 22px; font-size: 15px; }
+#intro p { color: #4f6b52; margin: 0 0 22px; font-size: 15px; }
 .how { display: grid; gap: 10px; margin: 0 0 26px; }
-.how div { display: flex; gap: 12px; align-items: flex-start; color: #c5d4cb; font-size: 13.5px; }
+.how div { display: flex; gap: 12px; align-items: flex-start; color: #4f6b52; font-size: 13.5px; }
 .how b { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--display);
-  background: rgba(255,181,71,.14); color: var(--amber); }
+  background: rgba(227,154,69,.14); color: var(--amber); }
 .intro-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .globe-tag { position: absolute; right: 30px; bottom: 74px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
 .globe-tag b { display: block; color: var(--text); font: 600 15px var(--display); }
@@ -61,27 +61,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .farm .dot { position: absolute; inset: 0; border-radius: 50%; background: var(--amber); border: 2.5px solid #fff; box-shadow: 0 0 16px var(--amber); }
 .farm .pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--amber); animation: fping 1.8s cubic-bezier(0,0,.2,1) infinite; }
 .farm .lbl { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 5px 10px; border-radius: 10px;
-  background: rgba(10,16,14,.85); border: 1px solid rgba(255,181,71,.5); font: 600 12.5px var(--display); color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
-.farm .lbl small { display: block; font: 500 11px Inter, sans-serif; color: #ffd79a; }
+  background: rgba(251,250,244,.85); border: 1px solid rgba(227,154,69,.5); font: 600 12.5px var(--display); color: #3d5a40; box-shadow: 0 8px 20px rgba(47,74,51,0.23); }
+.farm .lbl small { display: block; font: 500 11px Nunito, sans-serif; color: #9a5f22; }
 @keyframes fping { to { transform: scale(3.4); opacity: 0; } }
 
 /* HUD */
 #hud { position: absolute; top: 18px; right: 18px; z-index: 6; display: flex; gap: 10px; align-items: flex-start; }
 /* compass */
 #compass { width: 92px; height: 92px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
-#compass:hover { border-color: rgba(255,181,71,.55); }
+#compass:hover { border-color: rgba(227,154,69,.55); }
 #compass svg { width: 84px; height: 84px; overflow: visible; }
 #rose { transition: transform .35s cubic-bezier(.2,.8,.2,1); transform-origin: 50px 50px; }
-#compass text { font: 700 11px var(--display); fill: #cfe0d6; text-anchor: middle; dominant-baseline: central; }
-#compass text.n { fill: #ff5a6a; font-size: 13px; }
+#compass text { font: 700 11px var(--display); fill: #4f6b52; text-anchor: middle; dominant-baseline: central; }
+#compass text.n { fill: #d9685e; font-size: 13px; }
 #camArrow { transition: transform .6s cubic-bezier(.2,.8,.2,1); transform-origin: 50px 50px; }
 .cardinal { font: 700 13px var(--display); color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px #000; pointer-events: none; }
-.cardinal.n { color: #ff7a85; }
+.cardinal.n { color: #d9685e; }
 .hudbox { padding: 10px 16px; border-radius: 16px; }
 .hudbox .k { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .hudbox .v { font: 700 22px/1.1 var(--display); font-variant-numeric: tabular-nums; }
 .dots { display: flex; gap: 6px; margin-top: 7px; }
-.dots i { width: 22px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); transition: background .4s; }
+.dots i { width: 22px; height: 5px; border-radius: 3px; background: rgba(61,90,64,.12); transition: background .4s; }
 .dots i.done { background: var(--mint); } .dots i.now { background: var(--amber); }
 
 /* round card */
@@ -95,40 +95,40 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .spot { stroke-width: 5; fill: none; animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { stroke-opacity: .35; } }
 .crop { position: absolute; right: 10px; bottom: 10px; width: 34%; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
-  border: 2px solid var(--c, var(--amber)); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  border: 2px solid var(--c, var(--amber)); box-shadow: 0 10px 30px rgba(47,74,51,0.27); }
 .crop img { width: 100%; height: 100%; display: block; }
-.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.6); }
-.ask { font-size: 14.5px; color: #d5e2da; }
+.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(47,74,51,0.27); }
+.ask { font-size: 14.5px; color: #4f6b52; }
 .ask b { color: var(--text); }
 .clues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.clue { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.clue { padding: 9px 11px; border-radius: 12px; background: rgba(61,90,64,.04); border: 1px solid var(--line); }
 .clue .k { font-size: 10.5px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
 .clue .v { font: 600 14px var(--display); margin-top: 2px; }
 .actions { margin-top: auto; display: flex; gap: 10px; align-items: center; }
 .tip { color: var(--muted); font-size: 12.5px; }
-.result { display: none; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(62,230,176,.12), rgba(255,181,71,.08)); border: 1px solid rgba(62,230,176,.3); }
+.result { display: none; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(94,156,97,.12), rgba(227,154,69,.08)); border: 1px solid rgba(94,156,97,.3); }
 .result.on { display: block; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
 @keyframes pop { from { transform: scale(.92); opacity: 0; } }
 .result .row { display: flex; justify-content: space-between; align-items: baseline; }
 .result .pts { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
 .result .verdict { font: 600 17px var(--display); }
-.result .sub { color: #c5d4cb; font-size: 13px; margin-top: 8px; }
+.result .sub { color: #4f6b52; font-size: 13px; margin-top: 8px; }
 
 /* markers */
-.camm { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #10130f;
+.camm { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #3d5a40;
   background: linear-gradient(135deg, var(--amber), var(--coral)); border: 2.5px solid #fff; animation: halo 2.4s ease-out infinite; }
 .camm svg { width: 18px; height: 18px; }
-@keyframes halo { from { box-shadow: 0 0 0 0 rgba(255,181,71,.6); } to { box-shadow: 0 0 0 22px rgba(255,181,71,0); } }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgba(227,154,69,.6); } to { box-shadow: 0 0 0 22px rgba(227,154,69,0); } }
 .guess { width: 30px; height: 42px; transform-origin: 50% 100%; animation: drop .45s cubic-bezier(.3,1.6,.5,1); cursor: grab; }
-.guess svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.guess svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(47,74,51,0.23)); }
 @keyframes drop { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
 .answer { position: relative; width: 22px; height: 22px; }
 .answer .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 18px var(--c); animation: drop .5s cubic-bezier(.3,1.6,.5,1); }
 .answer .aring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); animation: ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
 @keyframes ping { to { transform: scale(3.6); opacity: 0; } }
-.mtag { padding: 4px 9px; border-radius: 8px; font: 600 12px var(--display); white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
-.mtag.err { background: #fff; color: #0b1210; }
-.mtag.lab { background: rgba(10,16,14,.85); color: #ffe2b0; border: 1px solid rgba(255,181,71,.4); font-size: 11px; padding: 2px 7px; }
+.mtag { padding: 4px 9px; border-radius: 8px; font: 600 12px var(--display); white-space: nowrap; box-shadow: 0 6px 16px rgba(47,74,51,0.20); }
+.mtag.err { background: #fff; color: #3d5a40; }
+.mtag.lab { background: rgba(251,250,244,.85); color: #9a5f22; border: 1px solid rgba(227,154,69,.4); font-size: 11px; padding: 2px 7px; }
 
 /* summary */
 #summary { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 620px; padding: 30px; z-index: 7; text-align: center; }
@@ -140,23 +140,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ring .c span { color: var(--muted); font-size: 12px; margin-top: 4px; }
 #rank { font: 700 26px var(--display); margin: 6px 0 2px; }
 .rounds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0 24px; }
-.rd { border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.rd { border-radius: 14px; overflow: hidden; background: rgba(61,90,64,.04); border: 1px solid var(--line); }
 .rd img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
 .rd div { padding: 7px 4px; font-size: 12px; } .rd b { display: block; font: 700 15px var(--display); }
 .note { color: var(--dim); font-size: 11.5px; margin-top: 14px; }
-.quote { margin-top: 10px; color: #ffe2b0; font: 600 14px var(--display); }
-.mtag.tape { background: var(--amber); color: #10130f; font-size: 12.5px; pointer-events: none; }
-.mtag.dlab { background: rgba(10,16,14,.82); color: #fff; border: 1px solid rgba(255,255,255,.25); font-size: 11px; padding: 2px 7px; }
-.mtag.dlab.major { color: #ffe2b0; border-color: rgba(255,181,71,.6); }
-.maplibregl-ctrl-scale { background: rgba(10,16,14,.8) !important; color: #eaf2ec !important; border-color: #eaf2ec !important;
-  font: 600 11px Inter, sans-serif; padding: 2px 6px; border-radius: 0 0 6px 6px; }
+.quote { margin-top: 10px; color: #9a5f22; font: 600 14px var(--display); }
+.mtag.tape { background: var(--amber); color: #3d5a40; font-size: 12.5px; pointer-events: none; }
+.mtag.dlab { background: rgba(251,250,244,.82); color: #3d5a40; border: 1px solid rgba(61,90,64,.25); font-size: 11px; padding: 2px 7px; }
+.mtag.dlab.major { color: #9a5f22; border-color: rgba(227,154,69,.6); }
+.maplibregl-ctrl-scale { background: rgba(251,250,244,.8) !important; color: #3d5a40 !important; border-color: #eaf2ec !important;
+  font: 600 11px Nunito, sans-serif; padding: 2px 6px; border-radius: 0 0 6px 6px; }
 
 /* the deer talks */
-.bubble { position: relative; max-width: 250px; padding: 9px 13px 10px; border-radius: 16px; background: #fff; color: #0b1210;
-  font: 600 13.5px/1.35 var(--display); box-shadow: 0 12px 30px rgba(0,0,0,.5); animation: bub .5s cubic-bezier(.2,1.5,.4,1) both; }
+.bubble { position: relative; max-width: 250px; padding: 9px 13px 10px; border-radius: 16px; background: #fff; color: #3d5a40;
+  font: 600 13.5px/1.35 var(--display); box-shadow: 0 12px 30px rgba(47,74,51,0.23); animation: bub .5s cubic-bezier(.2,1.5,.4,1) both; }
 .bubble::after { content: ""; position: absolute; left: var(--ax, 50%); bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .below .bubble::after { bottom: auto; top: -8px; border-top-color: transparent; border-bottom: 8px solid #fff; border-top: 0; }
-.bubble .who { display: block; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--c, #ff7a59); margin-bottom: 1px; }
+.bubble .who { display: block; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--c, #dd7a58); margin-bottom: 1px; }
 @keyframes bub { from { transform: scale(.4) translateY(14px); opacity: 0; } }
 .pbubble { position: absolute; z-index: 3; pointer-events: none; max-width: calc(100% - 12px); }
 .pbubble .bubble { max-width: none; }
@@ -164,12 +164,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .speaking .bubble { animation: bub .5s cubic-bezier(.2,1.5,.4,1) both, talk .32s ease-in-out .5s 6 alternate; }
 @keyframes talk { to { transform: translateY(-2px) rotate(-1deg); } }
 #mute { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 8; width: 40px; height: 40px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 17px; border: 1px solid var(--line); background: rgba(10,16,14,.74); backdrop-filter: blur(12px); }
-#mute:hover { border-color: rgba(255,181,71,.6); }
+  display: grid; place-items: center; font-size: 17px; border: 1px solid var(--line); background: rgba(251,250,244,.74); backdrop-filter: blur(12px); }
+#mute:hover { border-color: rgba(227,154,69,.6); }
 .btn.hint { padding: 13px 14px; font-size: 13.5px; }
-.streak { display: none; margin-top: 7px; font: 600 12px var(--display); color: #ffd79a; }
+.streak { display: none; margin-top: 7px; font: 600 12px var(--display); color: #9a5f22; }
 .streak.on { display: block; animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
-.bonus { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 8px; font: 600 12px var(--display); background: rgba(255,181,71,.15); color: #ffd79a; }
+.bonus { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 8px; font: 600 12px var(--display); background: rgba(227,154,69,.15); color: #9a5f22; }
 #fx { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
 </style>
 </head>
@@ -197,16 +197,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
   <div id="hud" class="fade hidden">
     <button class="glass" id="compass" title="Compass: north is red, amber is where the camera looks. Click to reset north up.">
       <svg viewBox="0 0 100 100"><g id="rose">
-        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
-        <g stroke="rgba(255,255,255,.35)" stroke-width="1.5">
+        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(61,90,64,.14)" stroke-width="1.5"/>
+        <g stroke="rgba(61,90,64,.35)" stroke-width="1.5">
           <line x1="50" y1="8" x2="50" y2="14"/><line x1="92" y1="50" x2="86" y2="50"/><line x1="50" y1="92" x2="50" y2="86"/><line x1="8" y1="50" x2="14" y2="50"/></g>
-        <g stroke="rgba(255,255,255,.18)" stroke-width="1">
+        <g stroke="rgba(61,90,64,.18)" stroke-width="1">
           <line x1="79.7" y1="20.3" x2="76.2" y2="23.8"/><line x1="79.7" y1="79.7" x2="76.2" y2="76.2"/><line x1="20.3" y1="79.7" x2="23.8" y2="76.2"/><line x1="20.3" y1="20.3" x2="23.8" y2="23.8"/></g>
         <text class="n" x="50" y="22">N</text><text x="78" y="50">E</text><text x="50" y="78">S</text><text x="22" y="50">W</text>
-        <g id="camArrow"><line x1="50" y1="50" x2="50" y2="17" stroke="#ffb547" stroke-width="2.5" stroke-dasharray="3 2.5"/>
-          <path d="M50 11 l5 9 h-10 z" fill="#ffb547"/></g>
-        <path d="M50 26 L55 50 L50 47 L45 50 Z" fill="#ff5a6a"/><path d="M50 74 L55 50 L50 53 L45 50 Z" fill="#e8efe9"/>
-        <circle cx="50" cy="50" r="3.5" fill="#0b1210" stroke="#fff" stroke-width="1.5"/></g></svg>
+        <g id="camArrow"><line x1="50" y1="50" x2="50" y2="17" stroke="#e39a45" stroke-width="2.5" stroke-dasharray="3 2.5"/>
+          <path d="M50 11 l5 9 h-10 z" fill="#e39a45"/></g>
+        <path d="M50 26 L55 50 L50 47 L45 50 Z" fill="#d9685e"/><path d="M50 74 L55 50 L50 53 L45 50 Z" fill="#3d5a40"/>
+        <circle cx="50" cy="50" r="3.5" fill="#3d5a40" stroke="#fff" stroke-width="1.5"/></g></svg>
     </button>
     <div class="glass hudbox"><div class="k">Round</div><div class="v" id="hRound">1 / 5</div><div class="dots" id="dots"></div></div>
     <div class="glass hudbox"><div class="k">Score</div><div class="v" id="hScore">0</div><div class="streak" id="hStreak"></div></div>
@@ -227,9 +227,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
   <div class="glass fade hidden" id="summary">
     <div class="eyebrow">Your result</div>
-    <div class="ring"><svg width="168" height="168"><circle cx="84" cy="84" r="74" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+    <div class="ring"><svg width="168" height="168"><circle cx="84" cy="84" r="74" stroke="rgba(61,90,64,.08)" stroke-width="12" fill="none"/>
       <circle id="arc" cx="84" cy="84" r="74" stroke="url(#gr)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465" style="transition: stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)"/>
-      <defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#3ee6b0"/><stop offset=".5" stop-color="#ffb547"/><stop offset="1" stop-color="#ff7a59"/></linearGradient></defs></svg>
+      <defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#5e9c61"/><stop offset=".5" stop-color="#e39a45"/><stop offset="1" stop-color="#dd7a58"/></linearGradient></defs></svg>
       <div class="c"><b id="sTotal">0</b><span>of 5000</span></div></div>
     <div id="rank"></div><div class="tip" id="rankSub"></div>
     <div class="rounds" id="sRounds"></div>
@@ -245,7 +245,7 @@ const $ = id => document.getElementById(id), ROUNDS = 5;
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const CAM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-const PIN = '<svg viewBox="0 0 30 42"><path d="M15 41s13-13.6 13-25A13 13 0 0 0 2 16c0 11.4 13 25 13 25z" fill="#fff"/><circle cx="15" cy="16" r="6" fill="#0b1210"/></svg>';
+const PIN = '<svg viewBox="0 0 30 42"><path d="M15 41s13-13.6 13-25A13 13 0 0 0 2 16c0 11.4 13 25 13 25z" fill="#fff"/><circle cx="15" cy="16" r="6" fill="#3d5a40"/></svg>';
 const FARM = G.rounds.length ? G.rounds[0].cam : [59.412, 17.466];
 
 /* ---------- geometry on the ground (metres around a point) ---------- */
@@ -273,7 +273,7 @@ const map = new maplibregl.Map({
     sources: { sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Esri World Imagery' },
                names: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Esri World Boundaries and Places',
                         tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] } },
-    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#050a09' } },
+    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef0e4' } },
              { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } },
              // country, region and place names; they fade out before a round so the guessing map stays clean
              { id: 'names', type: 'raster', source: 'names', paint: { 'raster-fade-duration': 150,
@@ -288,15 +288,15 @@ map.on('mouseup', () => { if (phase === 'intro') setTimeout(() => { spinning = p
 
 map.on('load', () => {
   for (const [id, type, paint] of [
-    ['cone', 'fill', { 'fill-color': '#ffb547', 'fill-opacity': .2 }],
-    ['coneEdge', 'line', { 'line-color': '#ffb547', 'line-width': 1.5, 'line-opacity': .7, 'line-dasharray': [2, 2] }],
+    ['cone', 'fill', { 'fill-color': '#e39a45', 'fill-opacity': .2 }],
+    ['coneEdge', 'line', { 'line-color': '#e39a45', 'line-width': 1.5, 'line-opacity': .7, 'line-dasharray': [2, 2] }],
     ['rings', 'line', { 'line-color': '#ffffff', 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'], 'line-dasharray': [1, 2] }],
-    ['tape', 'line', { 'line-color': '#ffb547', 'line-width': 2.5, 'line-dasharray': [2, 1.5] }],
-    ['region', 'fill', { 'fill-color': '#3ee6b0', 'fill-opacity': .18 }],
-    ['regionEdge', 'line', { 'line-color': '#3ee6b0', 'line-width': 1.5, 'line-dasharray': [2, 1.5] }],
+    ['tape', 'line', { 'line-color': '#e39a45', 'line-width': 2.5, 'line-dasharray': [2, 1.5] }],
+    ['region', 'fill', { 'fill-color': '#5e9c61', 'fill-opacity': .18 }],
+    ['regionEdge', 'line', { 'line-color': '#5e9c61', 'line-width': 1.5, 'line-dasharray': [2, 1.5] }],
     ['linkGlow', 'line', { 'line-color': '#000', 'line-width': 7, 'line-opacity': .35 }],
     ['link', 'line', { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1.5, 1.2] }],
-    ['hintband', 'fill', { 'fill-color': '#6cc6ff', 'fill-opacity': .22 }],
+    ['hintband', 'fill', { 'fill-color': '#5a9fc4', 'fill-opacity': .22 }],
   ]) {
     const src = id.replace(/Edge|Glow/, '');
     if (!map.getSource(src)) map.addSource(src, { type: 'geojson', data: fc([]) });
@@ -377,7 +377,7 @@ const SFX = { pop: () => tone([740], .08), spot: () => tone([523, 659, 784, 1047
 const fx = $('fx'), ctx = fx.getContext('2d'); let parts = [];
 function confetti(x, y, n = 140) {
   fx.width = fx.clientWidth; fx.height = fx.clientHeight;
-  const cols = ['#ffb547', '#ff7a59', '#3ee6b0', '#6cc6ff', '#ffffff', '#b6e86a'];
+  const cols = ['#e39a45', '#dd7a58', '#5e9c61', '#5a9fc4', '#ffffff', '#93b85a'];
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
     parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, r: Math.random() * 6, w: 5 + Math.random() * 6, c: cols[i % cols.length], life: 90 + Math.random() * 50, leaf: Math.random() < .25 }); }
   if (parts.length === n) requestAnimationFrame(burst);

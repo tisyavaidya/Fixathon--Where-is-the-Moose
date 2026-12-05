@@ -15,8 +15,8 @@ sys.path.insert(0, ROOT)
 import streamlit as st
 from streamlit import runtime
 
-THEME = ["--theme.base=dark", "--theme.primaryColor=#ffb547", "--theme.backgroundColor=#0b1210",   # also in .streamlit/config.toml
-         "--theme.secondaryBackgroundColor=#14201c", "--theme.textColor=#e8efe9"]
+THEME = ["--theme.base=light", "--theme.primaryColor=#5e8b5f", "--theme.backgroundColor=#f4f1e6",   # also in .streamlit/config.toml
+         "--theme.secondaryBackgroundColor=#e9efe2", "--theme.textColor=#3d5a40"]
 if __name__ == "__main__" and not runtime.exists():
     # Started as `python app/app.py` (e.g. the editor's Run button): there is no Streamlit server then,
     # so widgets return None and st.stop() does nothing. Relaunch properly: streamlit run app.py -- <args>
@@ -35,6 +35,8 @@ except ModuleNotFoundError as e:
     st.stop()
 with open(os.path.join(ROOT, "app", "style.css")) as _f:
     st.markdown(f"<style>{_f.read()}</style>", unsafe_allow_html=True)
+with open(os.path.join(ROOT, "app", "forest.html")) as _f:      # watercolour meadow: clouds, hills, drifting seeds and sparkles
+    st.markdown(_f.read(), unsafe_allow_html=True)
 
 
 def here(p):
@@ -74,7 +76,7 @@ def player(version, event_id, page_mtime):
 
 @st.cache_data(max_entries=2, show_spinner="Waking up the deer…")
 def deerlife(version, page_mtime):
-    """Deer life page: dating profiles, Strava activities and a tabloid front page, built from every track."""
+    """Deer life page: every track as a Strava-style activity, with leaderboards."""
     data = json.dumps(load(version).deer_profiles(), separators=(",", ":"))
     with open(os.path.join(ROOT, "app", "deerlife.html")) as f:
         return f.read().replace("__DATA__", data.replace("</", "<\\/"))
@@ -96,8 +98,10 @@ A = load(ss.version)
 cams = sorted(A.cameras, key=lambda c: (A.cameras[c]["site"] != "sattra_gard_field", c))   # field camera first
 cam_label = {c: f"{A.cameras[c]['site'].replace('sattra_gard_', '').replace('_', ' ').capitalize()} camera · "
                 f"{c[-6:]} · facing {A.cameras[c]['camera_heading_deg']}°" for c in cams}
-c0, cm, c1, c2, c3 = st.columns([0.95, 1.45, 1.15, 1.35, 0.45], vertical_alignment="bottom")
-c0.markdown('<div class="brand"><div class="brand-logo">🦌</div><div><div class="brand-name">Deer locator</div>'
+c0, cm, c1, c2, c4, c3 = st.columns([0.95, 1.45, 1.15, 1.35, 0.5, 0.45], vertical_alignment="bottom")
+with open(os.path.join(ROOT, "app", "fawn.svg")) as _f:
+    FAWN = _f.read()
+c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div class="brand-name">Deer locator</div>'
             '<div class="brand-sub">Flox · Sättra Gård</div></div></div>', unsafe_allow_html=True)
 mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Deer life"], default="Explore", key="mode") or "Explore"
 if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
@@ -133,24 +137,81 @@ height = 70 + 112 + 470 + 14 + (104 + max(n_tracks, 1) * 22) + 14 + 108 + 12 + 1
 PAGE = os.path.join(ROOT, "app", "player.html")
 components.html(player(ss.version, eid, os.path.getmtime(PAGE)), height=height, scrolling=False)
 
+
+# ------------------------------------------------------------------ GeoJSON export (extras/export_geojson.py)
+@st.cache_data(max_entries=8, show_spinner="Building GeoJSON…")
+def geojson_files(version, event_ids):
+    from extras.export_geojson import export_for_app
+    return export_for_app(A, list(event_ids), RESULTS, DATA)
+
+
+@st.cache_data(max_entries=2, show_spinner="Zipping every clip…")
+def geojson_zip(version):
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for e, text in geojson_files(version, tuple(sorted(A.events))).items():
+            z.writestr(f"{e}.geojson", text)
+    return buf.getvalue()
+
+
+with c4.popover("⬇ Export", use_container_width=True, help="Download positions as GeoJSON (WGS84) for GIS or Flox's systems"):
+    st.markdown("**GeoJSON (WGS84)**  \nCamera, viewshed, one line per deer track, every box with its 90 % region.")
+    try:
+        one = geojson_files(ss.version, (eid,)).get(eid)
+        if one:
+            st.download_button("This clip (.geojson)", one, file_name=f"{eid}.geojson", mime="application/geo+json",
+                               use_container_width=True)
+        st.download_button("All clips (.zip)", geojson_zip(ss.version), file_name="flox_deer_geojson.zip",
+                           mime="application/zip", use_container_width=True)
+    except Exception as e:                       # the export must never take the player down
+        st.caption(f"Export unavailable: {type(e).__name__}: {e}")
+    st.caption("Same files as `extras/export_geojson.py`. Open them in QGIS or geojson.io.")
+
 # ------------------------------------------------------------------ accuracy and sources
-with st.expander("Accuracy: how much to trust the dots"):
-    a1, a2 = st.columns(2)
-    with a1:
-        st.markdown("**Camera geometry**")
-        if A.accuracy:
-            st.json(A.accuracy)
-        else:
-            st.caption("Waiting for results/accuracy.json from the geometry track: leave-one-out landmark error by "
-                       "distance band, two forest cameras on the same trees, landmark fit vs. deer-as-ruler fit.")
-    with a2:
-        st.markdown("**Uncertainty regions (90 %)**")
-        if A.unc_summary:
-            st.dataframe([dict(band=b, **v) for b, v in A.unc_summary.items() if isinstance(v, dict) and "n" in v],
-                         use_container_width=True, hide_index=True)
-            st.caption(f"settings: {A.unc_summary.get('settings')}")
-        else:
-            st.caption("Waiting for results/uncertainty/ from the tracks track (scripts/uncertainty.py).")
+def accuracy_view(acc, unc, cameras):
+    """results/accuracy.json (flat, geometry) + uncertainty/summary.json (per camera, tracks) -> data for accuracy.html."""
+    if not acc:
+        return None
+    unc_band = {"0-10m": "0-10 m", "10-25m": "10-25 m", "25-50m": "25-50 m", "50-100m": "50-inf m"}
+    cams = []
+    for c in sorted(cameras, key=lambda c: (cameras[c]["site"] != "sattra_gard_field", c)):
+        k = c[-3:]
+        if f"{k}_height_m" not in acc:
+            continue
+        bands = {}
+        for b in unc_band:
+            reg = ((unc or {}).get(c) or {}).get(unc_band[b]) or {}
+            bands[b] = dict(map=acc.get(f"{k}_map_err90_{b}_m"), range=acc.get(f"{k}_range_err90_{b}_m"),
+                            range_pct=acc.get(f"{k}_range_err90_{b}_pct"),
+                            region=(f"{2 * reg['median_along_ray_half_m']:.0f} m deep × {2 * reg['median_across_half_m']:.0f} m wide"
+                                    if "median_along_ray_half_m" in reg else None))
+        site = cameras[c]["site"].replace("sattra_gard_", "").replace("_", " ").capitalize()
+        cams.append(dict(name=f"{site} camera · {c[-6:]}", height=acc.get(f"{k}_height_m"), tilt=round(acc.get(f"{k}_tilt_deg") or 0),
+                         boxes=acc.get(f"{k}_deer_boxes"), median=acc.get(f"{k}_deer_dist_median_m"), bands=bands))
+    lens = None
+    if acc.get("lens_f_px"):
+        lens = dict(fov=round(acc.get("lens_fov_width_deg") or 0), lines=acc.get("lens_n_lines"),
+                    f_pct=round(100 * (acc.get("lens_f_std_px") or 0) / acc["lens_f_px"], 1))
+    return dict(cams=cams, lens=lens)
+
+
+@st.cache_data(max_entries=2)
+def accuracy_page(version, page_mtime):
+    view = accuracy_view(A.accuracy, A.unc_summary, A.cameras)
+    if not view:
+        return None
+    with open(os.path.join(ROOT, "app", "accuracy.html")) as f:
+        return f.read().replace("__DATA__", json.dumps(view, separators=(",", ":")).replace("</", "<\\/")), len(view["cams"])
+
+
+with st.expander("How much to trust the dots"):
+    ACC = os.path.join(ROOT, "app", "accuracy.html")
+    page = accuracy_page(ss.version, os.path.getmtime(ACC))
+    if page:
+        components.html(page[0], height=170 + 220 * ((page[1] + 2) // 3), scrolling=False)
+    else:
+        st.caption("Waiting for results/accuracy.json from the geometry track (scripts/pipeline.py --stage accuracy).")
     if A.clean_summary:
         cs = [r for r in A.clean_summary if r["camera"] == cam]
         st.caption(f"Box cleaning for this camera: {sum(r['kept'] for r in cs)} of {sum(r['boxes'] for r in cs)} edge-model "

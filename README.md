@@ -66,6 +66,37 @@ ground truth): about 1 m at 0–10 m, 4 m at 10–25 m and 13 m at 25–50 m. De
 - [Storyboard](docs/storyboard.md): the video plan
 - [Backup: Amsterdam dunes](docs/backup-dunes.md): the fallback dataset and pipeline
 
+## Extras
+
+Add-ons on top of the main pipeline; they reuse the lens model, the calibration and `geo.py` and change nothing in it.
+Outputs go to `extras/out/`.
+
+**1. Installation guide** (how high and how tilted to mount a camera, from a simulation):
+
+```bash
+uv run python extras/install_guide.py
+```
+
+Places a foot point on flat ground 5-60 m in front of the camera for heights 1-3 m and tilts 0-20°, and maps it
+back 500 times with our lens and the noise model of our 90 % regions (±3 px, tilt ±0.5°, height ±10 %, heading
+±10° today or ±2° with landmarks). Writes `install_error_vs_distance.png`, `install_table.csv` (usable range under
+3 m and 5 m of 90 % error per height and tilt) and `install_recommendation.md`. Flat ground and our noise model are
+assumptions, not measurements.
+
+**2. GeoJSON export** (one file per event, ready for any GIS or web map):
+
+```bash
+uv run python extras/export_geojson.py --event <event_id>   # one event
+uv run python extras/export_geojson.py --all --map          # every event, plus a folium map of the busiest
+```
+
+Writes `extras/out/geojson/<event_id>.geojson`: a WGS84 FeatureCollection with the camera (position, heading,
+fitted height and tilt), its viewshed clipped at 10 / 25 / 50 m, one LineString per track (start/end time UTC, mean
+speed, heading, number of boxes), one Point per box (frame, time, score, distance, 90 % region semi-axes) and each
+box's 90 % region as a Polygon (`properties.kind` tells them apart). Built from `results/` and `geo.py`, nothing is
+recomputed; every file is reloaded and checked for NaN. In the app, **⬇ Export** (Explore, next to Reload)
+downloads the same file for the current clip, or all clips as a zip.
+
 ## Data and credits
 
 - **Clips, camera positions and edge-model boxes:** Flox (Sättra Gård, near Stockholm),

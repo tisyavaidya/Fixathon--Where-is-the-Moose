@@ -5,15 +5,15 @@
 <!-- Browser player for app.py: one Flox clip, its frames, boxes, tracks and map. Everything moves here, in the
      browser, so playback is smooth. Data comes in the JSON block below (geocam/floxapp.py FloxApp.bundle). -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root {
-  --bg: #0b1210; --card: #111b18; --card2: #15211d; --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
-  --text: #eaf2ec; --muted: #8fa59a; --dim: #5d7268;
-  --amber: #ffb547; --coral: #ff7a59; --mint: #3ee6b0; --red: #ff4d5e; --sky: #6cc6ff;
-  --display: 'Space Grotesk', Inter, system-ui, sans-serif; --sans: Inter, system-ui, -apple-system, sans-serif;
+  --bg: #f4f1e6; --card: #fbfaf4; --card2: #f3f5ec; --line: rgba(61,90,64,.07); --line2: rgba(61,90,64,.12);
+  --text: #3d5a40; --muted: #6f8571; --dim: #9aab98;
+  --amber: #e39a45; --coral: #dd7a58; --mint: #5e9c61; --red: #d45f55; --sky: #5a9fc4;
+  --display: Fraunces, Nunito, system-ui, sans-serif; --sans: Nunito, system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
@@ -30,55 +30,55 @@ button { font: inherit; color: inherit; }
 @keyframes flow { to { background-position: 100% 0; } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px;
-  background: rgba(255,255,255,.04); border: 1px solid var(--line); color: #cfe0d6; white-space: nowrap; }
+  background: rgba(61,90,64,.04); border: 1px solid var(--line); color: #4f6b52; white-space: nowrap; }
 .chip svg { width: 14px; height: 14px; opacity: .8; }
-.chip.warn { color: #ffd79a; border-color: rgba(255,181,71,.35); background: rgba(255,181,71,.08); }
+.chip.warn { color: #9a5f22; border-color: rgba(227,154,69,.35); background: rgba(227,154,69,.08); }
 .chip.warn i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 
 /* -------- alert -------- */
 .alert { display: none; align-items: center; gap: 12px; margin: 0 0 12px; padding: 11px 16px; border-radius: 14px;
-  background: linear-gradient(90deg, rgba(255,77,94,.22), rgba(255,77,94,.06)); border: 1px solid rgba(255,77,94,.55);
-  color: #ffdfe2; animation: glow 1.5s ease-in-out infinite; }
+  background: linear-gradient(90deg, rgba(212,95,85,.22), rgba(212,95,85,.06)); border: 1px solid rgba(212,95,85,.55);
+  color: #a8433b; animation: glow 1.5s ease-in-out infinite; }
 .alert.on { display: flex; }
-.alert.deter { background: linear-gradient(90deg, rgba(255,181,71,.22), rgba(255,181,71,.05)); border-color: rgba(255,181,71,.6); color: #ffe7bf;
+.alert.deter { background: linear-gradient(90deg, rgba(227,154,69,.22), rgba(227,154,69,.05)); border-color: rgba(227,154,69,.6); color: #9a5f22;
   animation: glowA 1.5s ease-in-out infinite; }
 .alert.deter .dot { background: var(--amber); animation: pingA 1.2s infinite; }
-@keyframes glowA { 50% { box-shadow: 0 0 28px rgba(255,181,71,.35); } }
-@keyframes pingA { 70% { box-shadow: 0 0 0 10px rgba(255,181,71,0); } 0% { box-shadow: 0 0 0 0 rgba(255,181,71,.8); } }
+@keyframes glowA { 50% { box-shadow: 0 0 28px rgba(227,154,69,.35); } }
+@keyframes pingA { 70% { box-shadow: 0 0 0 10px rgba(227,154,69,0); } 0% { box-shadow: 0 0 0 0 rgba(227,154,69,.8); } }
 .cam .wave { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%;
   border: 3px solid var(--amber); animation: wave 1.6s ease-out forwards; pointer-events: none; }
 @keyframes wave { from { transform: scale(1); opacity: .95; } to { transform: scale(7); opacity: 0; } }
 .cam { position: relative; }
-.callpill { display: none; color: #10130f; background: var(--amber); border-color: transparent; font-weight: 700; animation: blink .5s steps(2) 4; }
+.callpill { display: none; color: #3d5a40; background: var(--amber); border-color: transparent; font-weight: 700; animation: blink .5s steps(2) 4; }
 .callpill.on { display: inline-flex; }
-.deer.scaring { border-color: rgba(255,181,71,.7); box-shadow: 0 0 24px -4px rgba(255,181,71,.55); }
-.badge.scare { color: #10130f; background: var(--amber); border-color: var(--amber); }
+.deer.scaring { border-color: rgba(227,154,69,.7); box-shadow: 0 0 24px -4px rgba(227,154,69,.55); }
+.badge.scare { color: #3d5a40; background: var(--amber); border-color: var(--amber); }
 .ghostbtn.wide { width: auto; padding: 0 12px; border-radius: 12px; font-size: 12.5px; gap: 6px; display: inline-flex; align-items: center; }
 .ghostbtn.wide.off { color: var(--dim); }
-.alert b { color: #fff; }
-.alert .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,77,94,.8); animation: ping 1.2s infinite; flex: none; }
-@keyframes glow { 50% { box-shadow: 0 0 28px rgba(255,77,94,.35); } }
-@keyframes ping { 70% { box-shadow: 0 0 0 10px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
+.alert b { color: #8a3a33; }
+.alert .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(212,95,85,.8); animation: ping 1.2s infinite; flex: none; }
+@keyframes glow { 50% { box-shadow: 0 0 28px rgba(212,95,85,.35); } }
+@keyframes ping { 70% { box-shadow: 0 0 0 10px rgba(212,95,85,0); } 100% { box-shadow: 0 0 0 0 rgba(212,95,85,0); } }
 
 /* -------- stage -------- */
 .stage { display: grid; grid-template-columns: 1.22fr 1fr; gap: 14px; height: var(--stage-h, 470px); }
 .card { position: relative; border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden;
-  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 20px 50px -20px rgba(0,0,0,.6); }
-.video { background: #050807; display: grid; place-items: center; }
+  box-shadow: 0 1px 0 rgba(61,90,64,.04) inset, 0 20px 50px -20px rgba(47,74,51,0.27); }
+.video { background: #e3e9dc; display: grid; place-items: center; }
 .vbox { position: relative; }
 .vbox img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .16s linear; }
 .vbox svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .vignette { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(0,0,0,.45)); }
+  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(47,74,51,0.20)); }
 .hud { position: absolute; display: flex; gap: 8px; align-items: center; pointer-events: none; }
 .hud.tl { top: 14px; left: 14px; } .hud.tr { top: 14px; right: 14px; } .hud.bl { bottom: 12px; left: 14px; }
-.pill { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #e6efe9;
-  background: rgba(8,12,11,.62); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); }
+.pill { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #3d5a40;
+  background: rgba(251,250,244,.62); backdrop-filter: blur(8px); border: 1px solid rgba(61,90,64,.1); }
 .rec { display: inline-flex; align-items: center; gap: 7px; }
 .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
 .playing .rec i { background: var(--red); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .25; } }
-.legend-v { display: flex; gap: 12px; font-size: 11.5px; color: #c9d6cf; }
+.legend-v { display: flex; gap: 12px; font-size: 11.5px; color: #4f6b52; }
 .legend-v span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-v b { display: inline-block; width: 16px; height: 0; border-top: 2px solid #fff; }
 .legend-v b.d { border-top-style: dashed; opacity: .7; }
@@ -98,55 +98,55 @@ button { font: inherit; color: inherit; }
 @keyframes footping { from { transform: scale(.6); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
 
 /* -------- map -------- */
-#map { position: absolute; inset: 0; background: #0b1210; }
+#map { position: absolute; inset: 0; background: #f4f1e6; }
 .leaflet-container { font-family: var(--sans); }
 .dusk .leaflet-tile-pane { filter: brightness(.62) saturate(.85) contrast(1.08); }
-.leaflet-control-attribution { background: rgba(8,12,11,.7) !important; color: #8fa59a !important; font-size: 10px; border-radius: 8px 0 0 0; }
-.leaflet-control-attribution a { color: #b9cbc1 !important; }
-.leaflet-control-zoom { border: none !important; box-shadow: 0 8px 20px rgba(0,0,0,.4) !important; }
-.leaflet-control-zoom a { background: rgba(14,22,19,.85) !important; color: #e8efe9 !important; border-color: rgba(255,255,255,.08) !important; backdrop-filter: blur(8px); }
-.leaflet-tooltip { background: rgba(10,16,14,.92); color: #eaf2ec; border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
-  padding: 6px 10px; box-shadow: 0 10px 24px rgba(0,0,0,.45); font-size: 12.5px; }
+.leaflet-control-attribution { background: rgba(251,250,244,.7) !important; color: #6f8571 !important; font-size: 10px; border-radius: 8px 0 0 0; }
+.leaflet-control-attribution a { color: #6f8571 !important; }
+.leaflet-control-zoom { border: none !important; box-shadow: 0 8px 20px rgba(47,74,51,0.18) !important; }
+.leaflet-control-zoom a { background: rgba(251,250,244,.85) !important; color: #3d5a40 !important; border-color: rgba(61,90,64,.08) !important; backdrop-filter: blur(8px); }
+.leaflet-tooltip { background: rgba(251,250,244,.92); color: #3d5a40; border: 1px solid rgba(61,90,64,.14); border-radius: 10px;
+  padding: 6px 10px; box-shadow: 0 10px 24px rgba(47,74,51,0.20); font-size: 12.5px; }
 .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { display: none; }
 .mapbar { position: absolute; z-index: 500; display: flex; gap: 6px; }
 .mapbar.tl { top: 12px; left: 12px; } .mapbar.tr { top: 12px; right: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
 .mapbar.bl { bottom: 12px; left: 12px; }
-.seg { display: flex; padding: 3px; border-radius: 12px; background: rgba(10,16,14,.78); backdrop-filter: blur(10px); border: 1px solid var(--line2); }
+.seg { display: flex; padding: 3px; border-radius: 12px; background: rgba(251,250,244,.78); backdrop-filter: blur(10px); border: 1px solid var(--line2); }
 .seg button { border: 0; background: none; padding: 5px 10px; border-radius: 9px; font-size: 12px; color: var(--muted); cursor: pointer; transition: .2s; }
 .seg button:hover { color: var(--text); }
-.seg button.on { background: rgba(255,255,255,.1); color: var(--text); }
-.tog { border: 1px solid var(--line2); background: rgba(10,16,14,.78); backdrop-filter: blur(10px); padding: 6px 10px;
+.seg button.on { background: rgba(61,90,64,.1); color: var(--text); }
+.tog { border: 1px solid var(--line2); background: rgba(251,250,244,.78); backdrop-filter: blur(10px); padding: 6px 10px;
   border-radius: 10px; font-size: 12px; color: var(--muted); cursor: pointer; display: inline-flex; gap: 7px; align-items: center; transition: .2s; }
 .tog i { width: 8px; height: 8px; border-radius: 3px; background: var(--dim); transition: .2s; }
 .tog.on { color: var(--text); } .tog.on i { background: var(--c, var(--amber)); box-shadow: 0 0 8px var(--c, var(--amber)); }
 .iconbtn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; cursor: pointer;
-  border: 1px solid var(--line2); background: rgba(10,16,14,.78); backdrop-filter: blur(10px); color: var(--text); }
+  border: 1px solid var(--line2); background: rgba(251,250,244,.78); backdrop-filter: blur(10px); color: var(--text); }
 .iconbtn svg { width: 16px; height: 16px; }
-.maplegend { padding: 8px 10px; border-radius: 12px; background: rgba(10,16,14,.78); backdrop-filter: blur(10px);
-  border: 1px solid var(--line2); font-size: 11.5px; color: #c9d6cf; display: flex; gap: 10px; align-items: center; }
+.maplegend { padding: 8px 10px; border-radius: 12px; background: rgba(251,250,244,.78); backdrop-filter: blur(10px);
+  border: 1px solid var(--line2); font-size: 11.5px; color: #4f6b52; display: flex; gap: 10px; align-items: center; }
 .maplegend span { display: inline-flex; gap: 6px; align-items: center; }
 .maplegend b { width: 12px; height: 12px; border-radius: 4px; background: var(--amber); }
 .standin { position: absolute; z-index: 500; bottom: 12px; right: 52px; padding: 5px 10px; border-radius: 9px; font-size: 11px;
-  font-weight: 600; letter-spacing: .08em; color: #ffd79a; background: rgba(40,28,8,.8); border: 1px solid rgba(255,181,71,.45); }
+  font-weight: 600; letter-spacing: .08em; color: #9a5f22; background: rgba(250,236,205,.8); border: 1px solid rgba(227,154,69,.45); }
 .nogeo { position: absolute; inset: 0; z-index: 600; display: grid; place-items: center; text-align: center; color: var(--muted);
-  background: rgba(11,18,16,.55); backdrop-filter: blur(2px); padding: 30px; }
+  background: rgba(251,250,244,.55); backdrop-filter: blur(2px); padding: 30px; }
 /* map markers */
 .dm { position: relative; width: 18px; height: 18px; transition: opacity .25s; }
-.dm .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 2.5px solid #fff; box-shadow: 0 0 14px var(--c), 0 2px 6px rgba(0,0,0,.5); }
+.dm .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 2.5px solid #fff; box-shadow: 0 0 14px var(--c), 0 2px 6px rgba(47,74,51,0.23); }
 .dm .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); animation: mping 1.8s cubic-bezier(0,0,.2,1) infinite; }
 .dm .arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; }
-.dm .arrow::before { content: ""; position: absolute; left: -6px; top: -27px; border: 6px solid transparent; border-bottom: 11px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.dm .arrow::before { content: ""; position: absolute; left: -6px; top: -27px; border: 6px solid transparent; border-bottom: 11px solid #fff; filter: drop-shadow(0 1px 2px rgba(47,74,51,0.27)); }
 .dm .tag { transition: opacity .2s; position: absolute; left: 22px; top: -3px; padding: 2px 7px; border-radius: 7px; font: 600 11px var(--display);
-  color: #0b1210; background: var(--c); white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+  color: #3d5a40; background: var(--c); white-space: nowrap; box-shadow: 0 3px 10px rgba(47,74,51,0.18); }
 .dm.ghost .core { background: transparent; box-shadow: none; border-color: var(--c); border-style: dashed; }
 .dm.ghost .ring, .dm.ghost .arrow { display: none; }
 .dimmap .dm:not(.hl) { opacity: .2; }
 @keyframes mping { from { transform: scale(1); opacity: .85; } to { transform: scale(3.4); opacity: 0; } }
-.cam { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #10130f;
+.cam { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #3d5a40;
   background: linear-gradient(135deg, var(--amber), var(--coral)); border: 2.5px solid #fff; animation: halo 2.6s ease-out infinite; }
 .cam svg { width: 17px; height: 17px; }
-@keyframes halo { from { box-shadow: 0 0 0 0 rgba(255,181,71,.6), 0 4px 14px rgba(0,0,0,.5); } to { box-shadow: 0 0 0 20px rgba(255,181,71,0), 0 4px 14px rgba(0,0,0,.5); } }
-.rlab { font: 600 11px var(--display); color: #ffe2b0; text-shadow: 0 1px 3px #000, 0 0 8px #000; white-space: nowrap; transform: translate(-50%, -50%); }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgba(227,154,69,.6), 0 4px 14px rgba(47,74,51,0.23); } to { box-shadow: 0 0 0 20px rgba(227,154,69,0), 0 4px 14px rgba(47,74,51,0.23); } }
+.rlab { display: inline-block; font: 600 11px var(--display); color: #3d5a40; background: rgba(251,250,244,.85); padding: 1px 7px; border-radius: 8px; box-shadow: 0 1px 4px rgba(47,74,51,.25); white-space: nowrap; transform: translate(-50%, -50%); }
 .vs-edge { stroke-dasharray: 7 9; animation: march 2.6s linear infinite; }
 .alert-line { stroke-dasharray: 6 7; animation: march .6s linear infinite; }
 @keyframes march { to { stroke-dashoffset: -32; } }
@@ -154,14 +154,14 @@ button { font: inherit; color: inherit; }
 /* -------- timeline -------- */
 .timeline { margin-top: 14px; padding: 14px 16px 10px; }
 .controls { display: flex; align-items: center; gap: 10px; }
-.play { width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #10130f;
-  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 8px 24px -6px rgba(255,122,89,.7);
+.play { width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #3d5a40;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 8px 24px -6px rgba(221,122,88,.7);
   transition: transform .15s; flex: none; }
 .play:hover { transform: scale(1.06); } .play:active { transform: scale(.96); }
 .play svg { width: 20px; height: 20px; }
 .ghostbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  border: 1px solid var(--line2); background: rgba(255,255,255,.03); transition: .2s; flex: none; }
-.ghostbtn:hover { background: rgba(255,255,255,.08); }
+  border: 1px solid var(--line2); background: rgba(61,90,64,.03); transition: .2s; flex: none; }
+.ghostbtn:hover { background: rgba(61,90,64,.08); }
 .ghostbtn svg { width: 15px; height: 15px; }
 .clock { margin-left: 6px; font: 600 20px var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .clock small { color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -181,9 +181,9 @@ button { font: inherit; color: inherit; }
 .stat .v small { font-size: 16px; color: var(--muted); font-weight: 600; margin-left: 3px; }
 .stat .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; min-height: 18px; }
 .stat::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--c), transparent 70%); opacity: .9; }
-.stat.hot { border-color: rgba(255,77,94,.6); animation: glow 1.5s ease-in-out infinite; }
-.stat.hot .v { color: #ff8e99; }
-.deerrow { display: flex; gap: 12px; margin-top: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #2a3a34 transparent; }
+.stat.hot { border-color: rgba(212,95,85,.6); animation: glow 1.5s ease-in-out infinite; }
+.stat.hot .v { color: #b85a50; }
+.deerrow { display: flex; gap: 12px; margin-top: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #d5e0cc transparent; }
 .deer { flex: 0 0 244px; padding: 13px 14px 12px; cursor: default; transition: opacity .3s, transform .2s, border-color .2s; }
 .deer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
 .deer:hover, .deer.hl { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
@@ -196,17 +196,17 @@ button { font: inherit; color: inherit; }
 .deer .name { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--display); }
 .deer .name i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); }
-.badge.live { color: var(--mint); border-color: rgba(62,230,176,.4); background: rgba(62,230,176,.08); }
+.badge.live { color: var(--mint); border-color: rgba(94,156,97,.4); background: rgba(94,156,97,.08); }
 .deer .big { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
 .deer .big .num { font-size: 26px; font-weight: 700; }
-.band { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; color: #0b1210; }
+.band { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; color: #3d5a40; }
 .grid2 { display: grid; grid-template-columns: .85fr 1.15fr; gap: 6px 10px; font-size: 12px; }
 .grid2 .l { color: var(--dim); font-size: 11px; }
-.grid2 .r { color: #d7e4dc; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.grid2 .r { color: #4f6b52; font-weight: 500; display: flex; align-items: center; gap: 6px; }
 .compass { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line2); position: relative; flex: none; }
 .compass::after { content: ""; position: absolute; left: 50%; top: 2px; width: 2px; height: 6px; margin-left: -1px; border-radius: 2px;
   background: var(--c); transform-origin: 1px 6px; transform: rotate(var(--h, 0deg)); transition: transform .4s; }
-.roadline.alert .r { color: #ff98a2; }
+.roadline.alert .r { color: #b85a50; }
 .empty { color: var(--muted); padding: 18px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -285,7 +285,7 @@ const ICON = {
 const COMPASS = ['N','NE','E','SE','S','SW','W','NW'];
 const fmt = (v, nd = 1) => v == null || !isFinite(v) ? '–' : v.toFixed(nd);
 const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-const BANDS = [[10, '<10 m', '#3ee6b0'], [25, '10–25 m', '#b6e86a'], [50, '25–50 m', '#ffb547'], [1e9, '>50 m', '#ff7a59']];
+const BANDS = [[10, '<10 m', '#5e9c61'], [25, '10–25 m', '#93b85a'], [50, '25–50 m', '#e39a45'], [1e9, '>50 m', '#dd7a58']];
 const bandOf = d => d == null ? null : BANDS.find(b => d < b[0]);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -385,7 +385,7 @@ function drawOverlay(f) {
            ${bx.kind === 'real' ? `<circle class="foot-ring" cx="${cx}" cy="${y2}" r="8" stroke="${c}"/>` : ''}`}
       <line x1="${cx}" y1="${y1 - 4}" x2="${cx}" y2="${ty + 8}" stroke="${c}" stroke-opacity=".7" stroke-width="2.5"/>
       <rect class="tagbg" x="${tx}" y="${ty - 36}" width="${tw}" height="44" fill="${c}"/>
-      <text x="${tx + 14}" y="${ty - 3}" fill="#0b1210">${esc(label)}</text></g>`;
+      <text x="${tx + 14}" y="${ty - 3}" fill="#3d5a40">${esc(label)}</text></g>`;
   }
   $('overlay').innerHTML = s;
   $('video').classList.toggle('dim', !!S.hover);
@@ -415,13 +415,13 @@ const G = { view: L.layerGroup(), roads: L.layerGroup(), unc: L.layerGroup(), tr
 const VS = Object.keys(D.viewshed).map(Number).sort((a, b) => b - a);
 VS.forEach((r, k) => {
   const outer = k === 0;
-  L.polygon(D.viewshed[r], { color: '#ffb547', weight: outer ? 2 : .7, opacity: outer ? .95 : .5, fillColor: '#ffb547',
+  L.polygon(D.viewshed[r], { color: '#e39a45', weight: outer ? 2 : .7, opacity: outer ? .95 : .5, fillColor: '#e39a45',
     fillOpacity: [.08, .14, .22][k] ?? .2, className: outer ? 'vs-edge' : '', interactive: true })
     .bindTooltip(`Watched ground within ${r} m`, { sticky: true }).addTo(G.view);
 });
 D.range_labels.forEach(l => L.marker(l.ll, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="rlab">${l.r} m</div>`, iconSize: [0, 0] }) }).addTo(G.view));
 D.roads.forEach(r => {
-  L.polyline(r.ll, { color: '#0b1210', weight: 7, opacity: .55 }).addTo(G.roads);
+  L.polyline(r.ll, { color: '#3d5a40', weight: 7, opacity: .55 }).addTo(G.roads);
   L.polyline(r.ll, { color: '#f4efe6', weight: 3, opacity: .85 }).bindTooltip(esc(r.name), { sticky: true }).addTo(G.roads);
 });
 const camMarker = L.marker([D.cam.lat, D.cam.lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="cam">${ICON.cam}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] }) })
@@ -451,7 +451,7 @@ function fitAll() {
 }
 $('recenter').onclick = fitAll;   // toggles: watched area <-> every deer
 
-const LAYERS = [['view', 'Viewshed', '#ffb547'], ['trails', 'Trails', '#6cc6ff'], ['unc', '90 % regions', '#b98cff'], ['roads', 'Roads', '#f4efe6']];
+const LAYERS = [['view', 'Viewshed', '#e39a45'], ['trails', 'Trails', '#5a9fc4'], ['unc', '90 % regions', '#9b85d6'], ['roads', 'Roads', '#f4efe6']];
 $('layers').innerHTML = LAYERS.map(([k, n, c]) => `<button class="tog on" data-k="${k}" style="--c:${c}"><i></i>${n}</button>`).join('');
 $('layers').onclick = e => {
   const b = e.target.closest('.tog'); if (!b) return;
@@ -478,10 +478,10 @@ function drawMapFrame(f) {                    // per whole frame: regions, alert
       arrow.style.transform = `rotate(${r.hd || 0}deg)`;
     }
     m.setTooltipContent(`<b>Deer ${esc(tr.label)}</b> · ${fmt(r.d)} m from camera<br>${fmt(r.sp, 2)} m/s` +
-      (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#8fa59a">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
+      (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#6f8571">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
     if (r.reg) L.polygon(r.reg.ring, { color: tr.color, weight: 1.5, dashArray: '4 4', fillColor: tr.color, fillOpacity: .18, interactive: false }).addTo(G.unc);
-    if (deters(r) && !r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ffb547', weight: 3, className: 'alert-line', interactive: false }).addTo(G.alert);
-    if (r.road && r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ff4d5e', weight: 3.5, className: 'alert-line', interactive: false }).addTo(G.alert);
+    if (deters(r) && !r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#e39a45', weight: 3, className: 'alert-line', interactive: false }).addTo(G.alert);
+    if (r.road && r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#d45f55', weight: 3.5, className: 'alert-line', interactive: false }).addTo(G.alert);
   }
   $('map').classList.toggle('dimmap', !!S.hover);
 }
@@ -513,7 +513,7 @@ function drawLanes() {
   let s = '';
   for (let sec = 0; sec <= (N - 1) / D.fps + 1e-6; sec += 5) {
     const X = x(sec * D.fps);
-    s += `<line x1="${X}" x2="${X}" y1="${TOP - 4}" y2="${h}" stroke="rgba(255,255,255,.05)"/><text x="${X}" y="12" text-anchor="middle">${sec}s</text>`;
+    s += `<line x1="${X}" x2="${X}" y1="${TOP - 4}" y2="${h}" stroke="rgba(61,90,64,.05)"/><text x="${X}" y="12" text-anchor="middle">${sec}s</text>`;
   }
   if (!T.length) s += `<text x="${PADL}" y="${TOP + 15}">No deer tracks in this clip</text>`;
   T.forEach((tr, k) => {
@@ -521,11 +521,11 @@ function drawLanes() {
     s += `<text class="lab" x="8" y="${y + 4}" fill="${tr.color}">${esc(tr.label)}</text>
       <rect x="${x(f0) - 5}" y="${y - 7}" width="${x(f1) - x(f0) + 10}" height="14" rx="7" fill="${tr.color}" fill-opacity=".16" stroke="${tr.color}" stroke-opacity=".35"/>`;
     tr.rows.forEach(r => { if (r.box) s += `<circle cx="${x(r.f)}" cy="${y}" r="3.2" fill="${tr.color}"/>`; });
-    tr.rows.forEach(r => { if (deters(r)) s += `<path d="M${x(r.f) - 5},${y - 8} h10 l-5,-7 z" fill="#ffb547"/>`; });
-    tr.rows.forEach(r => { if (r.road && r.road.alert) s += `<circle cx="${x(r.f)}" cy="${y}" r="6" fill="none" stroke="#ff4d5e" stroke-width="2"/>`; });
+    tr.rows.forEach(r => { if (deters(r)) s += `<path d="M${x(r.f) - 5},${y - 8} h10 l-5,-7 z" fill="#e39a45"/>`; });
+    tr.rows.forEach(r => { if (r.road && r.road.alert) s += `<circle cx="${x(r.f)}" cy="${y}" r="6" fill="none" stroke="#d45f55" stroke-width="2"/>`; });
   });
   s += `<g id="head"><line y1="${TOP - 6}" y2="${h}" stroke="#fff" stroke-width="2"/><circle cy="${TOP - 8}" r="6" fill="#fff"/>
-        <circle cy="${TOP - 8}" r="11" fill="rgba(255,255,255,.18)"/></g>`;
+        <circle cy="${TOP - 8}" r="11" fill="rgba(61,90,64,.18)"/></g>`;
   svg.innerHTML = s; moveHead();
 }
 function moveHead() { const { x } = laneGeom(), X = x(S.t); const h = $('head'); if (h) h.setAttribute('transform', `translate(${X},0)`); }
@@ -553,8 +553,8 @@ document.addEventListener('keydown', e => {
 
 /* ---------------- stats + deer cards ---------------- */
 $('stats').innerHTML = [
-  ['inview', 'Deer in view', 'deer', '#3ee6b0'], ['near', 'Nearest deer', 'ruler', '#ffb547'],
-  ['fast', 'Fastest deer', 'wind', '#6cc6ff'], ['alerts', 'Road alerts', 'road', '#ff4d5e'],
+  ['inview', 'Deer in view', 'deer', '#5e9c61'], ['near', 'Nearest deer', 'ruler', '#e39a45'],
+  ['fast', 'Fastest deer', 'wind', '#5a9fc4'], ['alerts', 'Road alerts', 'road', '#d45f55'],
 ].map(([id, k, ic, c]) => `<div class="card stat" id="st-${id}" style="--c:${c}"><div class="k">${k}${ICON[ic]}</div><div class="v" id="v-${id}">–</div><div class="s" id="s-${id}"></div></div>`).join('');
 const shown = {};
 function tween(id, to, nd, unit) {
