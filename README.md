@@ -66,6 +66,23 @@ ground truth): about 1 m at 0–10 m, 4 m at 10–25 m and 13 m at 25–50 m. De
 - [Storyboard](docs/storyboard.md): the video plan
 - [Backup: Amsterdam dunes](docs/backup-dunes.md): the fallback dataset and pipeline
 
+## Extras
+
+Add-ons on top of the main pipeline; they reuse the lens model, the calibration and `geo.py` and change nothing in it.
+Outputs go to `extras/out/`.
+
+**1. Installation guide** (how high and how tilted to mount a camera, from a simulation):
+
+```bash
+uv run python extras/install_guide.py
+```
+
+Places a foot point on flat ground 5-60 m in front of the camera for heights 1-3 m and tilts 0-20°, and maps it
+back 500 times with our lens and the noise model of our 90 % regions (±3 px, tilt ±0.5°, height ±10 %, heading
+±10° today or ±2° with landmarks). Writes `install_error_vs_distance.png`, `install_table.csv` (usable range under
+3 m and 5 m of 90 % error per height and tilt) and `install_recommendation.md`. Flat ground and our noise model are
+assumptions, not measurements.
+
 ## Data and credits
 
 - **Clips, camera positions and edge-model boxes:** Flox (Sättra Gård, near Stockholm),
