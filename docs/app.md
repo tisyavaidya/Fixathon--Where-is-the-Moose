@@ -44,6 +44,10 @@ real spot 9 times out of 10 (`results/accuracy.json`, plus the typical shaded-re
 `results/uncertainty/summary.json` on hover). Each camera has its own colour (teal, terracotta, violet, fixed by
 serial number and checked for colour-blind separation); box cleaning and file sources sit in "Data sources".
 
+**Heat map** (switch at the top, `extras/path_map.py`): every day clip of the selected camera on one aerial map: each
+track as a line coloured by clip, a glow where mapped foot points pile up (HeatMap), the 50 m viewshed and the camera;
+layers can be switched off top right. "Night clips too" adds the infrared clips; **⬇ Map** downloads it as HTML.
+
 **⬇ Export** (top row, right): the current clip as GeoJSON, every clip as a zip of GeoJSON files
 (`extras/export_geojson.py`), and the map of every day path of the selected camera as HTML (`extras/path_map.py`).
 
@@ -58,8 +62,7 @@ The app reads the other tracks' files when they exist and says what is still mis
 
 The app loads the real `geo.py` and `calib/` (see [geometry.md](geometry.md)). Without them it falls back to
 `tests/stand_in_geo.py` and shows a STAND-IN banner; numbers from the stand-in are not results.
-After a push, turn on **Developer details** (bottom of Explore) and press **↻ Reload** (top right). The same switch
-shows where each number comes from (files and scripts).
+After a push, press **↻ Reload** (top right). "Data sources" under the accuracy card says which files each number comes from.
 The video plan and slides are in [storyboard.md](storyboard.md).
 The old dunes app is `app/app_dunes.py`.
 

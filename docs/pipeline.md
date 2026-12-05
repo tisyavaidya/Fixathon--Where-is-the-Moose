@@ -98,4 +98,4 @@ Every file between the tracks follows these rules (agreed at kick-off):
 - **Changed the tracker:** `uv run python scripts/pipeline.py --stages track report`.
 - **Try something without touching the committed files:** add `--calib /tmp/x/calib --results /tmp/x/results`.
 
-Then turn on **Developer details** (bottom of Explore) and press **↻ Reload** to pick up the new files.
+Then press **↻ Reload** in the app (top right) to pick up the new files.

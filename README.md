@@ -62,7 +62,7 @@ ground truth): about 1 m at 0–10 m, 4 m at 10–25 m and 13 m at 25–50 m. De
 - [Testing](docs/testing.md): what each test checks and how to run them
 - [Geometry and calibration](docs/geometry.md): lens, pose, deer as the ruler, accuracy, `geo.py`
 - [Landmarks and tracks](docs/landmarks-and-tracks.md): frames, landmarks, box cleaning, tracking, uncertainty
-- [App](docs/app.md): player, map, road alert, "Guess the deer", "Track log"
+- [App](docs/app.md): player, map, road alert, "Guess the deer", "Track log", "Heat map"
 - [Storyboard](docs/storyboard.md): the video plan
 - [Backup: Amsterdam dunes](docs/backup-dunes.md): the fallback dataset and pipeline
 
@@ -108,7 +108,8 @@ uv run --with playwright python extras/path_map.py --png          # also a PNG s
 Writes `extras/out/paths_<device_serial>.html` (and `.png`): a folium map on Esri imagery with every track of the
 camera's day clips, coloured by clip (legend with clip time and track count), a HeatMap of all mapped foot points,
 the 50 m viewshed and the camera. Day or night comes from the `night` flag in `results/tracks.csv`; positions are the
-pipeline's, nothing is recomputed. In the app, **⬇ Export** also downloads this map for the selected camera.
+pipeline's, nothing is recomputed. In the app, the **Heat map** mode shows it for the selected camera (with a night-clips switch and **⬇ Map**
+to download it); **⬇ Export** also offers it.
 
 ## Data and credits
 

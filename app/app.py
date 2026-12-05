@@ -95,17 +95,26 @@ ss.setdefault("version", 0)
 A = load(ss.version)
 
 # ------------------------------------------------------------------ top bar: camera, clip, reload
+@st.cache_data(max_entries=6, show_spinner="Drawing every path…")
+def paths_html(version, camera, include_night=False):
+    """Accumulated paths + density map of one camera (extras/path_map.py), as HTML."""
+    from extras.export_geojson import load_tables
+    from extras.path_map import map_html
+    events, tracks, _ = load_tables(RESULTS, DATA)
+    return map_html(A, tracks, events, camera, include_night)
+
+
 cams = sorted(A.cameras, key=lambda c: (A.cameras[c]["site"] != "sattra_gard_field", c))   # field camera first
 cam_label = {c: f"{A.cameras[c]['site'].replace('sattra_gard_', '').replace('_', ' ').capitalize()} camera · "
                 f"{c[-6:]} · facing {A.cameras[c]['camera_heading_deg']}°" for c in cams}
-c0, cm, c1, c2, c4, c3 = st.columns([1.3, 1.4, 1.1, 1.3, 0.5, 0.4], vertical_alignment="bottom")
+c0, cm, c1, c2, c4, c3 = st.columns([1.2, 2.0, 1.05, 1.1, 0.55, 0.4], vertical_alignment="bottom")
 with open(os.path.join(ROOT, "app", "fawn.svg")) as _f:
     FAWN = _f.read()
 c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div class="brand-name">Where exactly is that deer?</div>'
             '<div class="brand-sub">Flox edge cameras · Sättra Gård</div></div></div>', unsafe_allow_html=True)
-mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Track log"], default="Explore", key="mode") or "Explore"
-DEV = ss.get("dev", False)                  # developer switch lives at the bottom of Explore
-if DEV and c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
+mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Track log", "Heat map"], default="Explore", key="mode") or "Explore"
+DEV = True                                  # always show reload and data sources
+if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
              use_container_width=True):
     ss.version += 1; st.cache_data.clear(); st.rerun()
 if mode == "Track log":
@@ -135,6 +144,28 @@ if mode == "Guess the deer":
                 unsafe_allow_html=True)
     st.stop()
 cam = c1.selectbox("Camera", cams, format_func=lambda c: cam_label.get(c, c))
+if mode == "Heat map":
+    night = c2.toggle("Night clips too", value=False, help="Add the night (infrared) clips to the day clips")
+    st.markdown("""<style>   /* the map fits the window */
+      [data-testid="stElementContainer"]:has(iframe), [data-testid="stIFrame"], iframe[title="st.iframe"] {
+        height: calc(100vh - 290px) !important; min-height: 420px; }
+      [data-testid="stElementContainer"]:has(iframe) { flex: 0 0 auto !important; }
+    </style>""", unsafe_allow_html=True)
+    st.markdown('<div class="trust-head"><span class="trust-eyebrow">Paths &amp; density</span>'
+                f'<h2>Where the deer walk · {cam_label.get(cam, cam).split(" · facing")[0]}</h2>'
+                f'<p>Every {"" if night else "day "}clip of this camera on one map: each line is a deer track, coloured by clip; '
+                'the glow is where foot points pile up (more deer, warmer colour). Layers: top right.</p></div>',
+                unsafe_allow_html=True)
+    try:
+        page = paths_html(ss.version, cam, night)
+        c4.download_button("⬇ Map", page, file_name=f"paths_{cam}{'_all' if night else ''}.html", mime="text/html",
+                           use_container_width=True, help="Download this map as a standalone HTML file (open in any browser)")
+        components.html(page, height=640, scrolling=False)
+    except Exception as e:
+        st.warning(f"Paths map unavailable: {type(e).__name__}: {e}")
+    st.markdown('<div class="foot">Positions: our pipeline (results/tracks.csv) · Imagery: Esri World Imagery · '
+                'Map: Leaflet / folium. Same map as extras/path_map.py.</div>', unsafe_allow_html=True)
+    st.stop()
 clips = A.clips(cam)
 if not clips:
     st.warning("No clips for this camera."); st.stop()
@@ -166,14 +197,6 @@ def geojson_zip(version):
         for e, text in geojson_files(version, tuple(sorted(A.events))).items():
             z.writestr(f"{e}.geojson", text)
     return buf.getvalue()
-
-
-@st.cache_data(max_entries=4, show_spinner="Drawing every day path…")
-def paths_html(version, camera):
-    from extras.export_geojson import load_tables
-    from extras.path_map import map_html
-    events, tracks, _ = load_tables(RESULTS, DATA)
-    return map_html(A, tracks, events, camera)
 
 
 with c4.popover("⬇ Export", use_container_width=True, help="Download positions as GeoJSON (WGS84) for GIS or Flox's systems"):
@@ -256,4 +279,3 @@ with st.container(key="trust"):
                        f"Tracks: {A.tracks_source or 'none yet'}")
 st.markdown('<div class="foot">Clips, camera positions and boxes: Flox · Aerial imagery: Esri World Imagery · '
             'Roads and streets: © OpenStreetMap contributors (ODbL)</div>', unsafe_allow_html=True)
-st.toggle("Developer details", key="dev", help="Show the reload button and where each number comes from (files, scripts).")

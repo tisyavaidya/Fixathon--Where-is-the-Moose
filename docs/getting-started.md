@@ -86,7 +86,7 @@ Run this with `uv run python`, or see each camera's calibration with
 | `uv: command not found` | Step 1, then open a new terminal. |
 | `ModuleNotFoundError` (cv2, scipy, ...) | Run `uv sync`, and start commands with `uv run`. Or activate the environment once: `source .venv/bin/activate`. |
 | The app shows a yellow **STAND-IN** banner | It did not find `geo.py` or `calib/`. Start it from the repo folder; numbers made with the stand-in are not results. |
-| No 90% regions on the map | `results/uncertainty/` is not in git: run `uv run python scripts/pipeline.py --stages track`, then turn on **Developer details** (bottom of Explore) and press **↻ Reload**. |
+| No 90% regions on the map | `results/uncertainty/` is not in git: run `uv run python scripts/pipeline.py --stages track`, then press **↻ Reload** in the app (top right). |
 | `Port 8501 is not available` | The app is already running: open http://localhost:8501, or use another port (step 5). |
 | "Guess the deer" stays blank | It needs internet (map tiles, MapLibre, fonts). |
 | `pytest` says "skipped" for the pipeline tests | The Flox data is missing (step 3). The geometry unit tests still run. |
