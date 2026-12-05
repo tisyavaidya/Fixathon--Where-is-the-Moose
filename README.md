@@ -43,6 +43,20 @@ uv run python geo.py         # current calibration of the three cameras
 ```
 Prefix the commands below with `uv run` (e.g. `uv run python scripts/lens_fit.py`), or
 `source .venv/bin/activate` once. Without uv: `pip install -r requirements.txt`.
+
+**Run everything, test everything:**
+```
+uv run python scripts/pipeline.py                        # frames -> calibration -> tracks -> uncertainty -> accuracy (~20 s)
+uv run python scripts/pipeline.py --stages track report  # keep the committed calibration, redo tracks onwards
+uv run pytest                                            # unit tests + end-to-end pipeline test (~20 s)
+```
+`scripts/pipeline.py` calls each team member's script in turn and checks every handoff file. It
+stops at the first stage that breaks, and writes `results/pipeline_run.json`. Use `--calib DIR
+--results DIR` for a run that leaves the committed files alone. `tests/test_pipeline.py` does
+exactly that in a temp folder, then checks the contracts between stages: lens/camera JSON →
+`geo.py` → tracks (mapped with the same geometry, time = frame/2, pixels in frame) →
+uncertainty regions → `accuracy.json`. It also checks that a missing handoff fails loudly. It
+is skipped when the Flox data is not in `data/`.
 ```
 # 1. clean day frame per camera (median over day clips removes the animals)
 python scripts/flox_frames.py --data data/flox_challenge_a_pixel_to_gps --out data/flox_frames

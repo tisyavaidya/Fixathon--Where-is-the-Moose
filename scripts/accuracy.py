@@ -81,6 +81,7 @@ def main():
     ap.add_argument("--sigma_heading", type=float, default=10.0, help="deg, without landmarks (Flox: ~10)")
     ap.add_argument("--sigma_pos", type=float, default=3.0, help="m per axis, phone GPS, without landmarks")
     ap.add_argument("--sigma_px", type=float, default=3.0)
+    ap.add_argument("--frames", default=os.path.join("data", "flox_frames"))
     a = ap.parse_args()
     lens = load_lens(a.calib)
     lrep = json.load(open(os.path.join(a.report_dir, "lens_report.json"))) if os.path.exists(
@@ -162,7 +163,7 @@ def main():
             flat[f"{k}_treeline_vs_horizon_px"] = round(float(np.median(r)), 1)
             flat[f"{k}_treeline_vs_horizon_deg"] = round(float(np.degrees(np.median(r) / cam.lens.f)), 2)
         # overlay with distance rings and horizon
-        fr = os.path.join("data", "flox_frames", f"{cam_name}_background.jpg")
+        fr = os.path.join(a.frames, f"{cam_name}_background.jpg")
         if os.path.exists(fr):
             from fit_pose import overlay
             lms_p = os.path.join(a.calib, f"{cam_name}_landmarks.csv")

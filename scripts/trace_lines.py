@@ -12,7 +12,7 @@ Interactive (click a few points along each line; it snaps when you press a kind 
 From a file of rough lines (what tests/rough_lines.json holds; same format as the output):
     python scripts/trace_lines.py --rough calib/rough_lines.json --out calib/lines.json
 
-Lines from other cameras already in --out are kept. Overlays go to results/geometry/lines_<camera>.jpg.
+Lines from other cameras already in --out are kept. Overlays go to --report_dir (results/geometry).
 """
 import argparse
 import json
@@ -72,6 +72,7 @@ def main():
     ap.add_argument("--rough", help="JSON with rough lines to snap (non-interactive)")
     ap.add_argument("--data", default=DATA)
     ap.add_argument("--out", default="calib/lines.json")
+    ap.add_argument("--report_dir", default="results/geometry", help="where the overlay images go")
     ap.add_argument("--search", type=float, default=20, help="snap search distance (px)")
     ap.add_argument("--scale", type=float, default=0.6, help="window scale (interactive)")
     a = ap.parse_args()
@@ -93,8 +94,8 @@ def main():
                                 **({"distance_m": l["distance_m"]} if "distance_m" in l else {})))
                 print(f"{cam} {l.get('name', ''):>10} {l['kind']:>9}: {rep}")
             over = draw(img, new, cam)
-            os.makedirs("results/geometry", exist_ok=True)
-            cv2.imwrite(os.path.join("results/geometry", f"lines_{cam}.jpg"), over)
+            os.makedirs(a.report_dir, exist_ok=True)
+            cv2.imwrite(os.path.join(a.report_dir, f"lines_{cam}.jpg"), over)
         lines = [l for l in old if l["camera"] not in cams] + new
         save(a.out, lines)
         print(f"saved {len(lines)} lines to {a.out}")
