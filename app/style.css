@@ -25,12 +25,12 @@ iframe { border: 0; border-radius: 20px; }
 /* ---------------------------------------------------------------- brand: the fawn on a cream tile */
 .brand { display: flex; align-items: center; gap: .8rem; padding-bottom: .2rem; }
 .brand-logo {
-  width: 50px; height: 50px; border-radius: 18px; display: grid; place-items: center; flex: none;
+  width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; flex: none;
   background: radial-gradient(circle at 35% 30%, #fffdf6, #eef3e6 80%);
   border: 1.5px solid rgba(94,139,95, .45);
   box-shadow: 0 6px 16px -8px rgba(61,90,64, .45);
 }
-.fawn { width: 42px; height: 42px; overflow: visible; }
+.fawn { width: 56px; height: 56px; overflow: visible; }
 .fawn .ear { transform-box: fill-box; }
 .fawn .ear-l { transform-origin: 90% 70%; animation: twitchL 7s ease-in-out infinite; }
 .fawn .ear-r { transform-origin: 10% 70%; animation: twitchR 7s ease-in-out infinite 2s; }

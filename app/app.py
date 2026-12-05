@@ -110,6 +110,11 @@ if DEV and c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, e
     ss.version += 1; st.cache_data.clear(); st.rerun()
 if mode == "Deer life":
     LIFE = os.path.join(ROOT, "app", "deerlife.html")
+    st.markdown("""<style>   /* Deer life fits the window: no page scroll */
+      html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section.main { overflow: hidden !important; }
+      .block-container, [data-testid="stMainBlockContainer"] { padding-bottom: .4rem !important; }
+      [data-testid="stIFrame"], iframe[title="st.iframe"] { height: calc(100vh - 185px) !important; min-height: 420px; }
+    </style>""", unsafe_allow_html=True)
     components.html(deerlife(ss.version, os.path.getmtime(LIFE)), height=780, scrolling=False)
     st.markdown('<div class="foot">Photos and camera positions: Flox · Imagery: Esri World Imagery · Roads: © OpenStreetMap '
                 'contributors (ODbL). Every number is from the deer\'s real track; the personalities are made up.</div>',
