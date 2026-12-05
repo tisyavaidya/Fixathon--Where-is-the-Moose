@@ -52,16 +52,31 @@ def _feature(kind, geometry, **props):
     return dict(type="Feature", properties=dict(kind=kind, **props), geometry=geometry)
 
 
-def load_inputs(results, data):
-    from geocam.floxapp import FloxApp
-    app = FloxApp(ROOT, data, results, os.path.join(ROOT, "calib"), os.path.join(ROOT, "data", "roads.geojson"),
-                  [os.path.join(ROOT, "geo.py")])
+def load_tables(results, data):
+    """events.csv, tracks.csv and the uncertainty rows, keyed the way export_event wants them."""
     events = {r["event_id"]: r for r in csv.DictReader(open(os.path.join(data, "events.csv")))}
     tracks = list(csv.DictReader(open(os.path.join(results, "tracks.csv"))))
     unc_path = os.path.join(results, "uncertainty", "uncertainty.csv")
     unc = {(r["event_id"], r["track_id"], int(r["frame_index"])): r
            for r in (csv.DictReader(open(unc_path)) if os.path.exists(unc_path) else [])}
-    return app, events, tracks, unc
+    return events, tracks, unc
+
+
+def load_inputs(results, data):
+    from geocam.floxapp import FloxApp
+    app = FloxApp(ROOT, data, results, os.path.join(ROOT, "calib"), os.path.join(ROOT, "data", "roads.geojson"),
+                  [os.path.join(ROOT, "geo.py")])
+    return (app, *load_tables(results, data))
+
+
+def export_for_app(app, event_ids, results, data):
+    """For the Streamlit app: reuse its loaded FloxApp. Returns {event_id: GeoJSON text} (NaN-free, checked)."""
+    events, tracks, unc = load_tables(results, data)
+    out = {}
+    for eid in event_ids:
+        if eid in events:
+            out[eid] = json.dumps(export_event(eid, app, events, tracks, unc), allow_nan=False)
+    return out
 
 
 def export_event(eid, app, events, tracks, unc):

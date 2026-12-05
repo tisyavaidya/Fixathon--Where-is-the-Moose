@@ -1,45 +1,102 @@
-/* Streamlit chrome around the player (app/player.html has its own styles). */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap');
+/* Streamlit chrome around the player (app/player.html etc. have their own styles).
+   Light watercolour meadow: cream paper, sage, soft apricot / sky / blush accents, serif headings.
+   Background (clouds, hills, seeds, sparkles): app/forest.html. Logo: app/fawn.svg. */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap');
 
+:root {
+  --paper: #f4f1e6; --card: #fbfaf4; --sage: #a3b49a; --sage2: #e9efe2; --moss: #5e8b5f;
+  --ink: #3d5a40; --muted: #6f8571; --dim: #9aab98; --apricot: #e39a45; --line: rgba(61,90,64, .13);
+  --serif: Fraunces, Georgia, serif; --sans: Nunito, system-ui, sans-serif;
+}
 .stApp {
   background:
-    radial-gradient(60% 50% at 10% 0%, rgba(62, 230, 176, .07), transparent 70%),
-    radial-gradient(50% 45% at 95% 5%, rgba(255, 181, 71, .07), transparent 70%),
-    #0b1210;
-  font-family: Inter, system-ui, sans-serif;
+    radial-gradient(60% 40% at 15% 0%, rgba(214,232,236, .9), transparent 70%),
+    radial-gradient(50% 35% at 90% 5%, rgba(248,228,214, .7), transparent 70%),
+    linear-gradient(180deg, #eef3ea 0%, #f4f1e6 55%, #eef1e3 100%);
+  font-family: var(--sans); color: var(--ink);
 }
+[data-testid="stMain"] { position: relative; z-index: 0; }   /* the meadow sits at z -1 inside, behind the content */
 [data-testid="stHeader"] { background: transparent; height: 0; }
 [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stSidebarCollapsedControl"] { display: none; }
 .block-container { padding: 1.1rem 1.6rem 2rem; max-width: 1680px; }
 [data-testid="stVerticalBlock"] { gap: .7rem; }
-iframe { border: 0; }
+iframe { border: 0; border-radius: 20px; }
 
-.brand { display: flex; align-items: center; gap: .7rem; padding-bottom: .2rem; }
+/* ---------------------------------------------------------------- brand: the fawn on a cream tile */
+.brand { display: flex; align-items: center; gap: .8rem; padding-bottom: .2rem; }
 .brand-logo {
-  width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem;
-  background: linear-gradient(135deg, #ffb547, #ff7a59); box-shadow: 0 8px 22px -6px rgba(255, 122, 89, .6);
+  width: 50px; height: 50px; border-radius: 18px; display: grid; place-items: center; flex: none;
+  background: radial-gradient(circle at 35% 30%, #fffdf6, #eef3e6 80%);
+  border: 1.5px solid rgba(94,139,95, .45);
+  box-shadow: 0 6px 16px -8px rgba(61,90,64, .45);
 }
-.brand-name { font: 700 1.02rem/1.1 'Space Grotesk', Inter, sans-serif; color: #eaf2ec; }
-.brand-sub { color: #8fa59a; font-size: .78rem; }
+.fawn { width: 42px; height: 42px; overflow: visible; }
+.fawn .ear { transform-box: fill-box; }
+.fawn .ear-l { transform-origin: 90% 70%; animation: twitchL 7s ease-in-out infinite; }
+.fawn .ear-r { transform-origin: 10% 70%; animation: twitchR 7s ease-in-out infinite 2s; }
+.fawn .eyes { transform-box: fill-box; transform-origin: center; animation: blink 6s infinite; }
+@keyframes twitchL { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-10deg); } }
+@keyframes twitchR { 0%, 90%, 100% { transform: rotate(0); } 94% { transform: rotate(10deg); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.brand-name { font: 600 1.3rem/1.1 var(--serif); color: var(--ink); }
+.brand-name::after { content: " ✧"; color: var(--apricot); font-size: .8em; }
+.brand-sub { color: var(--muted); font-size: .8rem; font-weight: 600; }
 
-[data-testid="stWidgetLabel"] p { color: #8fa59a; font-size: .74rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+/* ---------------------------------------------------------------- widgets */
+[data-testid="stWidgetLabel"] p { color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 [data-baseweb="select"] > div {
-  border-radius: 12px; background: #111b18; border-color: rgba(255, 255, 255, .08); transition: border-color .2s;
+  border-radius: 14px; background: var(--card); border-color: var(--line); transition: border-color .25s, box-shadow .25s;
 }
-[data-baseweb="select"] > div:hover { border-color: rgba(255, 181, 71, .5); }
+[data-baseweb="select"] > div:hover { border-color: rgba(94,139,95, .5); box-shadow: 0 0 0 3px rgba(94,139,95, .10); }
 .stButton > button {
-  border-radius: 12px; height: 40px; background: #111b18; border: 1px solid rgba(255, 255, 255, .08); color: #eaf2ec;
-  transition: border-color .2s, color .2s, transform .15s;
+  border-radius: 14px; height: 40px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-weight: 700;
+  transition: border-color .25s, color .25s, background .25s;
 }
-.stButton > button:hover { border-color: rgba(255, 181, 71, .6); color: #ffb547; transform: translateY(-1px); }
+.stButton > button:hover { border-color: rgba(94,139,95, .5); color: var(--moss); background: #f6f8f0; }
 
-[data-testid="stExpander"] details { border-radius: 16px; border: 1px solid rgba(255, 255, 255, .07); background: #111b18; }
-[data-testid="stExpander"] summary p { font-weight: 600; }
-[data-testid="stExpander"] summary:hover p { color: #ffb547; }
-.foot { margin-top: .4rem; color: #5d7268; font-size: .78rem; }
+[data-testid="stExpander"] details { border-radius: 18px; border: 1px solid var(--line); background: var(--card); }
+[data-testid="stExpander"] summary p { font-family: var(--serif); font-weight: 600; }
+[data-testid="stExpander"] summary:hover p { color: var(--moss); }
+.foot { margin-top: .4rem; color: var(--muted); font-size: .78rem; }
 
-/* mode switch */
-[data-testid="stButtonGroup"] button { border-radius: 12px; background: #111b18; border-color: rgba(255, 255, 255, .08); height: 40px; }
-[data-testid="stButtonGroup"] button[kind="segmented_controlActive"] {
-  background: linear-gradient(135deg, rgba(255, 181, 71, .22), rgba(255, 122, 89, .18)); border-color: rgba(255, 181, 71, .55); color: #ffd79a;
+/* mode switch: the chosen tab is a soft sage pill */
+[data-testid="stButtonGroup"] button { border-radius: 14px; background: var(--card); border-color: var(--line); height: 40px; font-weight: 700; color: var(--ink); }
+[data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+[data-testid="stButtonGroup"] button[data-selected="true"] {
+  background: #6f9a6c !important; border-color: #6f9a6c !important; color: #fbfaf4 !important;
+  box-shadow: 0 6px 14px -8px rgba(61,90,64, .7);
 }
+[data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
+[data-testid="stButtonGroup"] button[data-selected="true"] * { color: #fbfaf4 !important; }
+
+/* ---------------------------------------------------------------- watercolour meadow behind the content (app/forest.html) */
+.meadow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.cloud { position: absolute; top: var(--y); left: -35vw; width: var(--w); height: calc(var(--w) * .3); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,255,255, .85), rgba(255,255,255, 0)); filter: blur(4px);
+  animation: cloud var(--d) linear infinite var(--o); }
+@keyframes cloud { to { transform: translateX(170vw); } }
+.hills { position: absolute; left: -2%; right: -2%; bottom: 0; background-repeat: repeat-x; background-position: bottom; filter: blur(.6px); }
+.hills.far { height: 230px; background-size: 1100px 230px; opacity: .55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1100 230' preserveAspectRatio='none'%3E%3Cpath d='M0 120 C160 60 300 90 430 110 S700 50 850 85 S1020 120 1100 120 V230 H0z' fill='%23c7d6bd'/%3E%3C/svg%3E"); }
+.hills.mid { height: 170px; background-size: 900px 170px; background-position: 300px bottom; opacity: .7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 170' preserveAspectRatio='none'%3E%3Cpath d='M0 90 C120 60 240 50 360 80 S600 120 720 80 S860 70 900 90 V170 H0z' fill='%23b2c6a6'/%3E%3Cg fill='%2398b08c'%3E%3Ccircle cx='160' cy='62' r='22'/%3E%3Ccircle cx='186' cy='56' r='26'/%3E%3Ccircle cx='212' cy='66' r='19'/%3E%3Ccircle cx='640' cy='86' r='18'/%3E%3Ccircle cx='662' cy='76' r='23'/%3E%3C/g%3E%3C/svg%3E"); }
+.hills.near { height: 90px; background-size: 700px 90px; background-position: 120px bottom; opacity: .8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 700 90' preserveAspectRatio='none'%3E%3Cpath d='M0 50 C140 30 260 40 380 55 S600 40 700 50 V90 H0z' fill='%2398b08c'/%3E%3C/svg%3E"); }
+.seed { position: absolute; left: var(--x); top: var(--y); width: 18px; height: 22px; opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22'%3E%3Cg stroke='%23ffffff' stroke-width='.9' stroke-linecap='round'%3E%3Cpath d='M9 8 9 21'/%3E%3Cpath d='M9 8 2 3M9 8 5 1M9 8 9 0M9 8 13 1M9 8 16 3M9 8 1 7M9 8 17 7'/%3E%3C/g%3E%3Ccircle cx='9' cy='21' r='1.2' fill='%23b8a98a'/%3E%3C/svg%3E") no-repeat center / contain;
+  filter: drop-shadow(0 0 1px rgba(61,90,64, .35)); animation: seed var(--d) ease-in-out infinite var(--w); }
+@keyframes seed {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-8deg); } 15% { opacity: .9; }
+  50% { transform: translate(28vw, -9vh) rotate(10deg); } 85% { opacity: .8; }
+  100% { opacity: 0; transform: translate(56vw, -4vh) rotate(-6deg); } }
+.spark { position: absolute; left: var(--x); top: var(--y); font-size: var(--s); color: var(--c); line-height: 1;
+  animation: spark var(--d) ease-in-out infinite var(--w); }
+@keyframes spark { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: .85; transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) { .fawn *, .cloud, .seed, .spark { animation: none !important; } .seed { display: none; } }
+
+/* download and export buttons match the others */
+.stDownloadButton > button, [data-testid="stPopover"] > div > button, [data-testid="stPopoverButton"] {
+  border-radius: 14px; height: 40px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-weight: 700;
+}
+.stDownloadButton > button:hover, [data-testid="stPopoverButton"]:hover { border-color: rgba(94,139,95, .5); color: var(--moss); }
