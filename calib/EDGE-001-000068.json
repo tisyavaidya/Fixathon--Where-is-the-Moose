@@ -7,8 +7,8 @@
  },
  "pose": {
   "heading_deg": 90.0,
-  "tilt_deg": 12.179,
-  "roll_deg": 0.732,
+  "tilt_deg": 12.178,
+  "roll_deg": 0.731,
   "height_m": 2.113,
   "de_m": 0.0,
   "dn_m": 0.0
@@ -30,13 +30,13 @@
    "n_ground": 0,
    "n_far": 0,
    "n_lines": 1,
-   "cost": 8.463,
+   "cost": 8.565,
    "converged": true,
    "pose": {
     "heading": 90.0,
-    "tilt": 14.296,
-    "roll": 0.732,
-    "height": 2.0,
+    "tilt": 14.324,
+    "roll": 0.731,
+    "height": 2.113,
     "de": 0.0,
     "dn": 0.0
    },
@@ -54,13 +54,13 @@
    "method": "lines",
    "held": {
     "heading": 90.0,
-    "height": 2.0,
+    "height": 2.113,
     "de": 0.0,
     "dn": 0.0
    },
    "horizon_check_px": {
-    "median": -0.31,
-    "rms": 1.41
+    "median": -0.33,
+    "rms": 1.42
    }
   },
   "note": "heading and position are the recorded values",
@@ -68,12 +68,12 @@
    "height": 0.071,
    "tilt": 0.117
   },
-  "tilt_gravity_deg": 14.3,
-  "ground_slope_deg": -2.12,
+  "tilt_gravity_deg": 14.32,
+  "ground_slope_deg": -2.15,
   "deer_ruler": {
    "fit": "B",
    "height_m": 2.113,
-   "tilt_deg": 12.179,
+   "tilt_deg": 12.178,
    "animal_height_m": 0.9,
    "n_boxes": 194
   }

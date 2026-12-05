@@ -36,7 +36,7 @@
     "heading": 174.0,
     "tilt": 6.717,
     "roll": 0.481,
-    "height": 2.0,
+    "height": 1.414,
     "de": 0.0,
     "dn": 0.0
    },
@@ -54,7 +54,7 @@
    "method": "lines",
    "held": {
     "heading": 174.0,
-    "height": 2.0,
+    "height": 1.414,
     "de": 0.0,
     "dn": 0.0
    }
