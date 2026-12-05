@@ -21,41 +21,45 @@ compass heading, plus per-frame boxes from the Flox edge model.
 - There is no animal ground truth.
 
 **Our approach:** a lens model first, then the camera pose, then every box onto the map.
-- **Lens:** equidistant fisheye, r = f·θ. Its focal length comes from points clicked along
-  things that are straight in reality (trunks, tree line, field edges) - the plumb-line
-  method. One lens serves all three cameras. If the fit fails, fall back to a fixed
-  field of view (`--fixed_fov 150` or `180`).
-- **Pose:** height, tilt, roll, heading, plus a few metres of position correction, fitted
-  from 6–10 ground landmarks. The recorded heading and GPS position are only soft limits.
+- **Lens:** equidistant fisheye, r = f·θ. Its focal length comes from lines that are straight
+  in reality (trunks, the far tree line) - the plumb-line method. One lens serves all three
+  cameras. Fallback: a fixed field of view (`scripts/lens_fit.py --fixed_fov 110`).
+- **Pose:** tilt and roll from vertical trunks / the horizon, height (and the tilt against the
+  ground) from the deer themselves, and - once landmarks exist - heading and a few metres of
+  position correction from 6–10 ground landmarks. Recorded heading and GPS are soft limits.
+  See [Geometry and calibration](#geometry-and-calibration).
 - **Contract:**
   - pixels are in the 1920×1080 frame;
   - the foot point is the bottom-centre of the box;
   - time = frame_index / 2 s;
   - ground coordinates are metres east/north of the camera in SWEREF 99 TM (EPSG:3006);
   - rows are keyed by `event_id` + `frame_index`.
+
+**Setup** with [uv](https://docs.astral.sh/uv/) (dependencies in `pyproject.toml`, pinned in `uv.lock`):
+```
+uv sync                      # creates .venv with everything (python 3.11+; .python-version asks for 3.14)
+uv run pytest                # synthetic geometry checks
+uv run python geo.py         # current calibration of the three cameras
+```
+Prefix the commands below with `uv run` (e.g. `uv run python scripts/lens_fit.py`), or
+`source .venv/bin/activate` once. Without uv: `pip install -r requirements.txt`.
 ```
 # 1. clean day frame per camera (median over day clips removes the animals)
 python scripts/flox_frames.py --data data/flox_challenge_a_pixel_to_gps --out data/flox_frames
 
-# 2. lens: click straight lines, fit, and save a fisheye-vs-undistorted image for the video
-python scripts/click_lines.py --frames data/flox_frames/*_background.jpg --out calib/lines.json
-python scripts/lens_fit.py --lines calib/lines.json --out calib/lens.json --preview data/flox_frames/EDGE-001-000068_background.jpg
+# 2-4. geometry: lens, pose, deer ruler, accuracy (details in "Geometry and calibration" below)
+python scripts/trace_lines.py --rough calib/rough_lines.json --out calib/lines.json
+python scripts/lens_fit.py
+for c in EDGE-001-000068 EDGE-001-000013 EDGE-001-000067; do
+  python scripts/fit_pose.py --camera $c          # add --landmarks calib/$c_landmarks.csv when B has them
+  python scripts/deer_ruler.py --camera $c --apply
+done
+python scripts/accuracy.py
 
-# 3. landmarks: calib/<camera>_landmarks.csv with columns name,u,v,lat,lon
-#    (pixel from the day frame, lat/lon from the aerial photo; or click_calib.py --fisheye on an ortho)
-
-# 4. pose + every box on the map + tracks + checks
-python scripts/flox_measure.py --data data/flox_challenge_a_pixel_to_gps --camera EDGE-001-000068 \
-    --landmarks calib/EDGE-001-000068_landmarks.csv --lens calib/lens.json --out results/EDGE-001-000068
-
-# 5. two cameras, same trees (forest): trunk bases clicked in both 000013 (a) and 000067 (b)
-python scripts/two_camera_check.py --trees calib/shared_trees.csv \
-    --calib_a results/EDGE-001-000013/calib_fitted.json --calib_b results/EDGE-001-000067/calib_fitted.json
-
-# 6. app
-streamlit run app/app.py -- --results results
+# 5. app
+uv run streamlit run app/app.py -- --results results
 ```
-In code: `from geocam.flox import pixel_to_latlon; pixel_to_latlon("EDGE-001-000068", u, v)`.
+In code: `from geo import pixel_to_latlon; pixel_to_latlon("EDGE-001-000068", u, v)`.
 
 **Box cleaning** in `flox_measure.py` drops:
 - scores under 0.5;
@@ -66,22 +70,93 @@ In code: `from geocam.flox import pixel_to_latlon; pixel_to_latlon("EDGE-001-000
 Boxes are linked into tracks with optimal matching and a 3 m gate per 0.5 s. Short tracks are dropped.
 
 **Checks** (there is no ground truth; every check is reported by distance band, <10, 10–25, 25–50 and >50 m):
-1. **Two cameras, same trees:** gap between the two cameras' map points. Pick trunks close to
-   000013: 000067 stands about 36 m behind it, so it sees them from far away and dominates
-   the gap.
-2. **Size vs. distance:** the distance from the feet compared with the distance from the box's
-   angular height (roe deer about 1 m with head up). A ratio near 1 means consistent.
-3. **Leave-one-out** landmark error.
+1. **Two independent tilts:** the horizon / trunks against the deer (and, with landmarks,
+   landmarks against the deer). The two forest cameras do not overlap (Flox), so there is no
+   shared-tree check.
+2. **Size vs. distance:** with the fitted pose every deer box implies the same animal height
+   (spread in %). A trend with distance means the tilt is wrong.
+3. **Leave-one-out** landmark error (once landmarks exist).
 4. **Plausible motion:** the share of tracks with median speed between 0 and 2.5 m/s.
 
-`tests/flox_mock_calib.py` builds a stand-in calibration (landmarks CSV, lens, forest pair) so
-the whole chain runs on the real clips before anyone clicks. Its numbers are not results.
+`tests/stand_in_geo.py` (B's branch) is a stand-in `pixel_to_latlon` so the chain ran before
+the geometry existed; `geo.py` replaces it. Its numbers are not results.
 
 **What to expect, from a simulated fisheye camera at about 1.1 m with 8 landmarks and 3 px noise:**
 - Points 3–40 m away land within about 1.5 m (median).
 - Deer about 60 m out in the field carry roughly ±13 m.
 - The plumb-line fit recovered the focal length within 6–9%.
 - So report by band, show σ on the map, and use the forest clips for the precise examples.
+
+## Geometry and calibration
+
+Everything that turns a pixel into a place: `geometry/` (library), `geo.py` (the interface),
+`scripts/` (fits), `calib/` (results, committed), `tests/test_geometry.py` (synthetic checks).
+
+### Interface (`geo.py`, loaded by B's scripts and C's app)
+```python
+import geo
+geo.pixel_to_latlon(cam, u, v)        # -> (lat, lon); nan at/above the horizon or outside the lens circle
+geo.camera_latlon(cam)                # fitted camera position
+geo.pixel_to_ground(cam, u, v)        # -> (east_m, north_m) from the camera; also distance_m, bearing_deg
+geo.latlon_to_pixel(cam, lat, lon)    # map -> frame (draw landmarks, roads, rings into the video)
+geo.animal_height_m(cam, u, v_top, v_foot)   # size check for one box
+geo.camera_pose(cam)                  # height, tilt, roll, heading, f, method, 1-sigma, fitted?
+```
+Scalars or numpy arrays. Re-reads `calib/` when the files change. A camera without
+`calib/<camera>.json` falls back to the recorded position/heading, 2 m, 10° (`geo.is_fitted`).
+
+### Steps
+| Step | Command | Writes |
+|---|---|---|
+| 1. Trace lines (trunks = `vertical`, far tree-line base = `horizon`). Rough clicks snap onto the dark trunk centre / tree-line edge | `python scripts/trace_lines.py --camera <cam>` (interactive) or `--rough calib/rough_lines.json` | `calib/lines.json` |
+| 2. Lens (plumb line): scans f, fits f, drops bad lines, also reports f + k1 | `python scripts/lens_fit.py` | `calib/lens.json`, `results/geometry/lens_fscan.png`, `undistort_<cam>.jpg` |
+| 3. Pose: with ≥ 4 landmarks the full pose (height, tilt, roll, heading, position) + leave-one-out; without, tilt + roll from the lines | `python scripts/fit_pose.py --camera <cam> [--landmarks calib/<cam>_landmarks.csv] [--refine_lens]` | `calib/<cam>.json`, `results/geometry/<cam>_pose.json`, `<cam>_overlay.jpg` |
+| 4. Deer as the ruler: height (and tilt against the ground) from the boxes | `python scripts/deer_ruler.py --camera <cam> --apply` | `calib/<cam>.json`, `<cam>_ruler.json/png` |
+| 5. Accuracy: flat numbers for the app and the video, error budget by distance band | `python scripts/accuracy.py` | `results/accuracy.json`, `results/geometry/error_budget.json` |
+| Tests | `uv run pytest` (or `python tests/test_geometry.py`) | |
+
+Landmarks CSV (B): `name,u,v,lat,lon` plus optional `kind` (`ground`, or `far` for a distant
+point whose bearing only counts, e.g. a gap in the far tree line) and `z` (m above ground).
+Click the ground contact. After adding landmarks: `fit_pose.py --landmarks ...` first, then
+`deer_ruler.py` (no `--apply`) to compare the two methods, then `accuracy.py`.
+
+### Current calibration (5 Dec, before landmarks)
+| | Field 068 | Forest 013 | Forest 067 |
+|---|---|---|---|
+| Lens (shared) | f = 822 ± 11 px, 8 lines, 1.8 px RMS: 112° across the visible circle (Flox: 110°), 134° across the frame width | | |
+| Tilt from horizon / trunks (gravity) | 14.3° | 6.7° | 5.7° (2 trunks) |
+| Tilt from the deer (ground) | **12.2° ± 0.1** | **19.6° ± 0.5** | **18.8° ± 3.0** |
+| Height from the deer | **2.11 m ± 0.07** | **1.41 m ± 0.09** | 2.0 m (held: too few deer) |
+| Deer-size spread | 5% (194 boxes) | 13% (90) | 18% (29) |
+| Heading, position | recorded (90°, phone GPS) | recorded | recorded |
+
+What the numbers say:
+- **The lens:** Flox's 110° fits the visible circle, not the frame width. With f = 1000 px
+  (110° across the width) the far tree line fits 2.4× worse (1.9 vs 0.8 px RMS); the tree
+  line alone gives f = 818 ± 5. f + k1 fits slightly better (f 1073, k1 −0.17). It agrees at the edges but
+  differs by up to ~5° near the centre: refit with landmarks (`fit_pose.py --refine_lens`).
+- **The field camera:** 2.1 m high, inside Flox's 1.8–2.4 m, from the deer alone. The deer put
+  the ground plane 2.0° below the far tree-line base (28 px at the centre): the field rises
+  slightly towards the trees, or the tree-line base is not exactly the field edge. We map on
+  the deer's plane, because that is where the deer are.
+- **The forest cameras:** both sit on a slope. The trunks (gravity) and the deer (ground)
+  differ by 12.9° (013) and 13.1° (067). The two cameras are 36 m apart and both face south.
+  The flat-ground map uses the ground-relative tilt.
+- **The scale assumption:** the deer give height relative to the animal: h ∝ H_animal. We use
+  0.9 m (box incl. head, mixed head-up/grazing). At 0.75 m the field camera is 1.76 m; at
+  1.05 m it is 2.47 m.
+
+Predicted 90% error, field camera (`results/accuracy.json`, Monte Carlo over the remaining
+uncertainty; no ground truth):
+
+| distance | 0–10 m | 10–25 m | 25–50 m | 50–100 m |
+|---|---|---|---|---|
+| range (how far from the camera) | 1.0 m | 4.0 m | 13 m | 65 m |
+| map position (+ heading ±10°, GPS ±3 m) | 6.8 m | 8.3 m | 17 m | 77 m |
+
+The animal-height assumption (±15%) dominates the range error. The hand-set heading and phone
+GPS dominate the map error. Landmarks remove both: that is the next step (B's
+`calib/<cam>_landmarks.csv` → `fit_pose.py --landmarks`).
 
 The amsterdam-dunes pipeline below remains as a backup.
 
@@ -101,7 +176,7 @@ The amsterdam-dunes pipeline below remains as a backup.
 
 ## Pipeline 
 ```
-pip install -r requirements.txt
+uv sync      # or: pip install -r requirements.txt
 
 # 1. Pick cameras (B)
 python scripts/camera_summary.py --package data/pilot2
