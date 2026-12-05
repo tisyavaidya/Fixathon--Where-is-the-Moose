@@ -173,8 +173,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .desk { flex: 1; min-width: 0; display: grid; place-items: center; perspective: 1400px; overflow: hidden; }
 .paper { width: 780px; max-width: 100%; padding: 22px 28px 20px; color: #1d1a14; position: relative;
   background: radial-gradient(120% 90% at 30% 10%, #f8f2e2, #ece2c8 70%, #e0d3b3); box-shadow: 0 40px 80px -30px rgba(0,0,0,.9), inset 0 0 80px rgba(120,90,40,.18); }
-.paper.spin { animation: spin 1.1s cubic-bezier(.25,.8,.3,1); }
-@keyframes spin { from { transform: rotate(-1080deg) scale(.05); opacity: 0; } 70% { opacity: 1; } }
 .mast { text-align: center; border-bottom: 3px double #1d1a14; padding-bottom: 6px; }
 .mast .name { font: 400 58px/1 UnifrakturMaguntia, serif; letter-spacing: .01em; }
 .dateline { display: flex; justify-content: space-between; font: 700 11px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1px solid #1d1a14; padding: 5px 0; }
@@ -358,7 +356,7 @@ function drawConfetti(now) {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.t));
-  if (b.dataset.t === 'times') { SFX.press(); renderPaper(true); }
+  if (b.dataset.t === 'times') renderPaper(true);
 });
 
 // ================================================================== DATING
@@ -607,6 +605,32 @@ const HEAD = {
   walker: ['{NAME} WALKS {walked} METRES, REFUSES TO SAY WHY', 'MARATHON DEER! {walked} M IN {secs} SECONDS'],
   default: ['{NAME} SEEN AT {SITE}: "I WAS JUST GRAZING"', 'BREAKING: DEER EXISTS, SÄTTRA CONFIRMS'],
 };
+// small ads and weather: picked per deer and per 🎲, only from the ones that fit this deer
+const ADS = [
+  [() => true, 'MISSING: ONE MOOSE', 'Last seen: never. Have you seen it? 3 cameras, 20 clips, 60 frames each, and we only found deer.'],
+  [() => true, 'APOLOGY', 'The Times regrets yesterday\'s headline. The deer was not a moose. It is never a moose.'],
+  [() => true, 'GRASS: ALL YOU CAN EAT', 'Sättra Gård meadow, open 24/7. Cameras on duty day and night. No reservations.'],
+  [() => true, 'JOB: LOOKOUT DEER', 'Must bark when a friend walks towards a road. Flox already does it with a speaker. Apply anyway.'],
+  [() => true, 'LOST: ONE HOOF-PRINT', 'Last seen {near} m from the {site} camera. Finder keeps it.'],
+  [p => p.stats.road, 'FOR SALE: ONE ROAD', '{road}, slightly used. Deer-tested at {road_m} m. Enquire at the council.'],
+  [p => p.stats.road_m != null && p.stats.road_m < 25, 'SAFETY NOTICE', 'Deer are reminded that {road} is not a meadow. Signed, every driver.'],
+  [p => glitch(p), 'WANTED: A REAL CAMERA MODEL', 'Ours thinks deer run {top} km/h. Reward: one apple and our eternal thanks.'],
+  [p => glitch(p), 'FOR SALE: DEER E-BIKE', 'Top speed {top} km/h, barely used. Seller wishes to remain anonymous ({name}).'],
+  [p => p.stats.still_pct >= 85, 'PERSONAL TRAINER', 'Learn to stand still for {secs} seconds. Taught by {name}. Results guaranteed.'],
+  [p => p.stats.walked_m >= 20 && !glitch(p), 'HIKING CLUB', 'Join {name} for a brisk {walked} m stroll heading {dir}. Bring snacks.'],
+  [p => p.night, 'NIGHT SCHOOL', 'Moving around in infrared, for beginners. Tonight at {hhmm}. Bring your own glowing eyes.'],
+  [p => p.stats.near_cam_m < 6, 'MODELLING AGENCY', 'Seeking deer who can pose {near} m from a lens. {name} need not apply (already famous).'],
+  [p => p.stats.near_cam_m > 40, 'LONELY HEARTS', 'Shy deer, usually {near} m away, seeks someone with a zoom lens.'],
+];
+const WEATHER = {
+  night: [['Weather', '🌙 Dark. Infrared visibility: excellent. Deer visibility: suspicious.'], ['Night forecast', '🌑 0 lux. Perfect for sneaking. Not perfect enough, apparently.'],
+    ['Weather', '🌙 Clear night. Chance of being tracked: 100%.'], ['Weather', '🌫 Foggy, with patches of infrared glare. Some boxes may be dropped.']],
+  morning: [['Weather', '🌅 Morning dew. Grass crisp, deer crisper.'], ['Grazing forecast', '🌤 Cool start, warming up. Breakfast served across the meadow.'],
+    ['Weather', '🌬 Light breeze from the {dir}. Deer heading the same way.']],
+  day: [['Weather', '☀ Daylight. Ideal grazing conditions.'], ['Weather', '⛅ Partly cloudy, with {walked} m of light walking expected.'],
+    ['Grazing forecast', '☀ Sunny. Shadows short, tempers shorter.'], ['Weather', '🌤 Bright. Good day for getting spotted from {near} m.']],
+  evening: [['Weather', '🌇 Golden hour. Every deer looks like a moose from far away.'], ['Weather', '🌆 Dusk. Light fading, positions fading faster at the horizon.']],
+};
 const QUOTE = {
   glitch: '"I don\'t know what a fisheye lens is and at this point I\'m afraid to ask."', road: '"The road was there first. Technically so was I."',
   fast: '"I saw a leaf move."', statue: '"..."', night: '"It was dark. How did you even see me?"', closecam: '"Get my good side. Both sides are my good side."',
@@ -616,7 +640,7 @@ let current = null, hidx = 0;
 function renderPicker() {
   $('#plist').innerHTML = deer.map(p => `<button class="pi ${p === current ? 'on' : ''}" data-id="${p.id}"><i style="background-image:url(${p.crop})"></i>
     <span>${esc(p.name)}<small>${TAGS[traits(p)[0]]}</small></span></button>`).join('');
-  document.querySelectorAll('.pi').forEach(b => b.onclick = () => { current = deer.find(p => p.id === b.dataset.id); hidx = 0; SFX.press(); renderPaper(true); });
+  document.querySelectorAll('.pi').forEach(b => b.onclick = () => { current = deer.find(p => p.id === b.dataset.id); hidx = 0; renderPaper(true); });
 }
 function renderPaper(spin) {
   current = current || [...deer].sort((a, b) => traits(a).length - traits(b).length).pop();
@@ -632,6 +656,9 @@ function renderPaper(spin) {
     s.road ? `The nearest road, ${s.road}, was ${s.road_m} metres away at the closest point. ${s.alerts ? `The Flox road alert fired ${s.alerts} time${s.alerts > 1 ? 's' : ''}, and a deer alarm call was played to scare the deer off.` : 'No road alert was needed, to the disappointment of this newspaper.'}` : '',
     glitch(p) ? `Experts were quick to point out that no deer runs ${kmh(s.top_mps)} km/h. "It's the stand-in camera model," said one, "far-away pixels get stretched." ${p.name} has not commented on the allegations.` : `When approached for comment, ${p.name} ${s.still_pct > 80 ? 'continued to stand completely still' : `walked off towards the ${compass(s.heading)}`}.`,
   ].filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('');
+  const rr = rng(p.id + ':' + hidx), h = hour(p);
+  const ad = pick(ADS.filter(x => x[0](p)), rr).slice(1);
+  const wx = pick(WEATHER[p.night ? 'night' : h < 10 ? 'morning' : h < 17 ? 'day' : 'evening'], rr);
   const kv = [['Seen at', hhmm(p)], ['Closest to lens', `${s.near_cam_m} m`], ['Walked', `${s.walked_m} m`], ['Top speed', `${kmh(s.top_mps)} km/h${glitch(p) ? ' (!)' : ''}`],
     ['Nearest road', s.road_m != null ? `${s.road_m} m` : '—'], ['Standing still', `${s.still_pct}%`], ['Boxes tracked', s.boxes]];
   $('#paper').innerHTML = `
@@ -644,19 +671,70 @@ function renderPaper(spin) {
       <div class="art">${art}</div></div>
       <div><div class="quote">${esc(QUOTE[main])}<small>— ${esc(p.name)}, deer</small></div>
         <div class="box"><h5>By the numbers</h5>${kv.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
-        <div class="box ad"><b>MISSING: ONE MOOSE</b>Last seen: never. Have you seen it? 20 cameras, 60 frames each, and we only found deer.</div>
-        <div class="box"><h5>Weather</h5><span style="font:13px Georgia,serif">${p.night ? '🌙 Dark. Infrared visibility: excellent. Deer visibility: suspicious.' : '☀ Daylight. Ideal grazing conditions.'}</span></div>
+        <div class="box ad"><b>${esc(ad[0])}</b>${esc(fill(ad[1], p))}</div>
+        <div class="box"><h5>${esc(wx[0])}</h5><span style="font:13px Georgia,serif">${esc(fill(wx[1], p))}</span></div>
       </div></div>
     <div class="fine"><span>Positions: pixel_to_latlon on Flox frames${D.geometry !== 'real' ? ' (stand-in geometry)' : ''} · Photo: Flox</span><span>No deer were harmed in the making of this newspaper</span></div>`;
-  if (spin) { const pp = $('#paper'); pp.classList.remove('spin'); void pp.offsetWidth; pp.classList.add('spin'); }
   fitPaper();
+  if (spin) entrance();
+}
+// ---- newspaper entrances: each movement has its own sound, timed to its keyframes; never the same one twice in a row
+function noise(dur, type, f0, f1, vol = .3, delay = 0, q = 1) {
+  if (muted) return; const a = ac(), t = a.currentTime + delay, n = Math.ceil(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.03, dur / 4)); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur);
+}
+const thud = (delay, vol = .5) => { tone(140, 45, .28, 'sine', vol, delay); noise(.12, 'lowpass', 900, 200, .35, delay); };
+const rustle = (delay, dur = .25, vol = .25) => noise(dur, 'bandpass', 2500 + Math.random() * 1500, 1200, vol, delay, .8);
+const ENTRANCES = [
+  { name: 'spin', ms: 1100, ease: 'cubic-bezier(.25,.8,.3,1)',
+    kf: [{ transform: 'rotate(-1080deg) scale(.05)', opacity: 0 }, { opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }],
+    sound: ms => { noise(ms / 1000 * .9, 'bandpass', 300, 3000, .28, 0, 2); for (let i = 0; i < 6; i++) rustle(i * .14, .12, .12 + i * .03); thud(ms / 1000 * .92, .35); } },
+  { name: 'drop', ms: 1000, ease: 'linear',
+    kf: [{ transform: 'translateY(-120%) rotate(-4deg)', offset: 0, easing: 'cubic-bezier(.55,0,1,.45)' }, { transform: 'translateY(0) rotate(1deg)', offset: .45, easing: 'ease-out' },
+      { transform: 'translateY(-7%) rotate(-1deg)', offset: .62, easing: 'ease-in' }, { transform: 'translateY(0)', offset: .78, easing: 'ease-out' },
+      { transform: 'translateY(-1.5%)', offset: .88, easing: 'ease-in' }, { transform: 'none', offset: 1 }],
+    sound: ms => { noise(.4, 'bandpass', 600, 2400, .15); thud(.45 * ms / 1000, .6); thud(.78 * ms / 1000, .3); rustle(.97 * ms / 1000, .1, .15); } },
+  { name: 'toss', ms: 1150, ease: 'cubic-bezier(.15,.9,.3,1)',
+    kf: [{ transform: 'translate(140%, -30%) rotate(38deg) scale(.9)', opacity: .2 }, { transform: 'translate(-3%, 1%) rotate(-3deg)', opacity: 1, offset: .55 },
+      { transform: 'translate(1%, 0) rotate(1deg)', offset: .8 }, { transform: 'none' }],
+    sound: ms => { noise(.3, 'highpass', 1500, 5000, .18); thud(.42 * ms / 1000, .35); noise(.45, 'bandpass', 1800, 500, .3, .45 * ms / 1000, 1.5); } },
+  { name: 'flip', ms: 1200, ease: 'cubic-bezier(.3,.7,.3,1)',
+    kf: [{ transform: 'rotateY(-540deg) scale(.6)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'rotateY(-180deg) scale(.85)', offset: .6 }, { transform: 'none', opacity: 1 }],
+    sound: ms => [0, .22, .45, .7].forEach((t, i) => rustle(t * ms / 1000, .18, .14 + i * .05)) },
+  { name: 'breaking', ms: 1400, ease: 'linear',
+    kf: [{ transform: 'scale(4)', opacity: 0, filter: 'blur(12px)', offset: 0, easing: 'cubic-bezier(.2,.9,.3,1)' },
+      { transform: 'scale(1)', opacity: 1, filter: 'blur(0)', offset: .35 }, { transform: 'scale(1.04) rotate(-1deg)', offset: .5 },
+      { transform: 'scale(1) rotate(1deg)', offset: .64 }, { transform: 'scale(1.06)', offset: .82 }, { transform: 'none', filter: 'blur(0)', offset: 1 }],
+    sound: ms => { const T = ms / 1000; [[0, 294], [.5 * T, 277], [.82 * T, 220]].forEach(([t, f], i) => { tone(f, f * .99, i === 2 ? .9 : .3, 'sawtooth', .09, t); tone(f / 2, f / 2, i === 2 ? .9 : .3, 'square', .06, t); });
+      thud(.35 * T, .45); } },
+  { name: 'press', ms: 1300, ease: 'linear',
+    kf: [0, 1, 2, 3, 4, 5].flatMap(i => [{ transform: `translateY(${110 - i * 22}%)`, offset: i / 6, easing: 'steps(1, end)' }])
+      .concat([{ transform: 'translateY(-2%)', offset: .93 }, { transform: 'none', offset: 1 }]),
+    sound: ms => { for (let i = 0; i < 6; i++) { tone(110 - i * 6, 55, .08, 'square', .09, i * ms / 6000); noise(.05, 'highpass', 3000, 6000, .12, i * ms / 6000); }
+      tone(1568, 2093, .25, 'sine', .07, ms / 1000 * .93); tone(2093, 2093, .35, 'sine', .05, ms / 1000 * 1.05); } },
+  { name: 'unroll', ms: 1000, ease: 'cubic-bezier(.3,1.3,.5,1)',
+    kf: [{ transform: 'perspective(900px) rotateX(85deg) scaleY(.05)', transformOrigin: 'top', opacity: 0 }, { opacity: 1, offset: .3 },
+      { transform: 'none', transformOrigin: 'top', opacity: 1 }],
+    sound: ms => { for (let i = 0; i < 9; i++) noise(.04, 'bandpass', 1800 + i * 200, 1500, .1 + i * .015, i * ms / 9000, 3); rustle(ms / 1000 * .95, .15, .2); } },
+];
+let anim = null, lastEntrance = -1;
+function entrance() {
+  let k; do k = Math.floor(Math.random() * ENTRANCES.length); while (k === lastEntrance && ENTRANCES.length > 1);
+  lastEntrance = k; const E = ENTRANCES[k], pp = $('#paper');
+  if (anim) anim.cancel();
+  anim = pp.animate(E.kf, { duration: E.ms, easing: E.ease, fill: 'none' });
+  E.sound(E.ms);
 }
 function fitPaper() { const pp = $('#paper'), desk = pp.parentElement; pp.style.zoom = 1;
   const z = Math.min(1, (desk.clientHeight - 10) / pp.offsetHeight, (desk.clientWidth - 10) / pp.offsetWidth); pp.style.zoom = z; }
 addEventListener('resize', () => $('#times').classList.contains('on') && fitPaper());
-$('#reroll').onclick = () => { hidx++; SFX.press(); renderPaper(true); };
+$('#reroll').onclick = () => { hidx++; renderPaper(true); };
 $('#dl').onclick = async () => {
-  const pp = $('#paper'), z = pp.style.zoom; pp.style.zoom = 1; pp.classList.remove('spin');
+  const pp = $('#paper'), z = pp.style.zoom; pp.style.zoom = 1; if (anim) anim.finish();
   try { const c = await html2canvas(pp, { scale: 2, backgroundColor: null, useCORS: true });
     const a = document.createElement('a'); a.download = `sattra-times-${current.name.toLowerCase()}.png`; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
     toast('🗞️ Front page saved. Hold the presses!');
