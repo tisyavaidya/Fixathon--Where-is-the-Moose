@@ -11,7 +11,7 @@
 <style>
 :root {
   --bg: #f4f1e6; --card: #fbfaf4; --card2: #f3f5ec; --line: rgba(61,90,64,.07); --line2: rgba(61,90,64,.12);
-  --text: #3d5a40; --muted: #6f8571; --dim: #9aab98;
+  --text: #3d5a40; --muted: #56705a; --dim: #5f765f;
   --amber: #e39a45; --coral: #dd7a58; --mint: #5e9c61; --red: #d45f55; --sky: #5a9fc4;
   --display: Fraunces, Nunito, system-ui, sans-serif; --sans: Nunito, system-ui, -apple-system, sans-serif;
 }
@@ -101,8 +101,8 @@ button { font: inherit; color: inherit; }
 #map { position: absolute; inset: 0; background: #f4f1e6; }
 .leaflet-container { font-family: var(--sans); }
 .dusk .leaflet-tile-pane { filter: brightness(.62) saturate(.85) contrast(1.08); }
-.leaflet-control-attribution { background: rgba(251,250,244,.7) !important; color: #6f8571 !important; font-size: 10px; border-radius: 8px 0 0 0; }
-.leaflet-control-attribution a { color: #6f8571 !important; }
+.leaflet-control-attribution { background: rgba(251,250,244,.7) !important; color: #56705a !important; font-size: 10px; border-radius: 8px 0 0 0; }
+.leaflet-control-attribution a { color: #56705a !important; }
 .leaflet-control-zoom { border: none !important; box-shadow: 0 8px 20px rgba(47,74,51,0.18) !important; }
 .leaflet-control-zoom a { background: rgba(251,250,244,.85) !important; color: #3d5a40 !important; border-color: rgba(61,90,64,.08) !important; backdrop-filter: blur(8px); }
 .leaflet-tooltip { background: rgba(251,250,244,.92); color: #3d5a40; border: 1px solid rgba(61,90,64,.14); border-radius: 10px;
@@ -187,8 +187,9 @@ button { font: inherit; color: inherit; }
 .deer { flex: 0 0 244px; padding: 13px 14px 12px; cursor: default; transition: opacity .3s, transform .2s, border-color .2s; }
 .deer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
 .deer:hover, .deer.hl { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
-.deer.off { opacity: .45; cursor: pointer; }
-.deer.off:hover { opacity: .8; }
+.deer.off { cursor: pointer; border-style: dashed; background: transparent; box-shadow: none; }   /* not in frame: quieter card, text stays readable */
+.deer.off::before { opacity: .35; }
+.deer.off:hover { border-color: color-mix(in srgb, var(--c) 55%, transparent); }
 .deer .when { display: block; font: 500 13px/1.35 var(--sans); color: var(--muted); padding: 4px 0 1px; }
 .deer .when small { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
 .deer .when b { color: var(--text); font-weight: 600; }
@@ -196,10 +197,10 @@ button { font: inherit; color: inherit; }
 .deer .name { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--display); }
 .deer .name i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); }
-.badge.live { color: var(--mint); border-color: rgba(94,156,97,.4); background: rgba(94,156,97,.08); }
+.badge.live { color: #3f7a43; border-color: rgba(94,156,97,.4); background: rgba(94,156,97,.08); }
 .deer .big { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
 .deer .big .num { font-size: 26px; font-weight: 700; }
-.band { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; color: #3d5a40; }
+.band { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; color: #1f2e21; }
 .grid2 { display: grid; grid-template-columns: .85fr 1.15fr; gap: 6px 10px; font-size: 12px; }
 .grid2 .l { color: var(--dim); font-size: 11px; }
 .grid2 .r { color: #4f6b52; font-weight: 500; display: flex; align-items: center; gap: 6px; }
@@ -209,6 +210,10 @@ button { font: inherit; color: inherit; }
 .roadline.alert .r { color: #b85a50; }
 .empty { color: var(--muted); padding: 18px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.tip { cursor: inherit; text-decoration: underline dotted; text-decoration-color: currentColor; text-underline-offset: 3px; }
+#tipbox { position: fixed; z-index: 99999; max-width: 260px; padding: 7px 10px; border-radius: 10px; background: #2f4a33; color: #fbfaf4;
+  font: 500 12px/1.4 Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(30,45,32,.3); pointer-events: none; opacity: 0; transition: opacity .08s; }
+#tipbox.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -216,7 +221,7 @@ button { font: inherit; color: inherit; }
   <div class="top">
     <div>
       <div class="eyebrow" id="where"></div>
-      <h1 class="title">Where exactly is that <em>deer?</em></h1>
+      <h1 class="title">Every deer, <em>on the map</em></h1>
     </div>
     <div class="chips" id="chips"></div>
   </div>
@@ -452,7 +457,9 @@ function fitAll() {
 $('recenter').onclick = fitAll;   // toggles: watched area <-> every deer
 
 const LAYERS = [['view', 'Viewshed', '#e39a45'], ['trails', 'Trails', '#5a9fc4'], ['unc', '90 % regions', '#9b85d6'], ['roads', 'Roads', '#f4efe6']];
-$('layers').innerHTML = LAYERS.map(([k, n, c]) => `<button class="tog on" data-k="${k}" style="--c:${c}"><i></i>${n}</button>`).join('');
+const LAYER_TIP = { view: 'Viewshed: the ground this camera can actually see, out to its useful range.', trails: 'The path each deer walked during this clip.',
+  unc: 'Where each deer is 90 % likely to be. Longer along the camera ray, because distance is the hard part.', roads: 'Nearby roads, used for the road alerts.' };
+$('layers').innerHTML = LAYERS.map(([k, n, c]) => `<button class="tog on" data-k="${k}" style="--c:${c}" title="${LAYER_TIP[k]}"><i></i>${n}</button>`).join('');
 $('layers').onclick = e => {
   const b = e.target.closest('.tog'); if (!b) return;
   const k = b.dataset.k; S.layers[k] = !S.layers[k]; b.classList.toggle('on', S.layers[k]);
@@ -478,7 +485,7 @@ function drawMapFrame(f) {                    // per whole frame: regions, alert
       arrow.style.transform = `rotate(${r.hd || 0}deg)`;
     }
     m.setTooltipContent(`<b>Deer ${esc(tr.label)}</b> · ${fmt(r.d)} m from camera<br>${fmt(r.sp, 2)} m/s` +
-      (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#6f8571">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
+      (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#56705a">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
     if (r.reg) L.polygon(r.reg.ring, { color: tr.color, weight: 1.5, dashArray: '4 4', fillColor: tr.color, fillOpacity: .18, interactive: false }).addTo(G.unc);
     if (deters(r) && !r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#e39a45', weight: 3, className: 'alert-line', interactive: false }).addTo(G.alert);
     if (r.road && r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#d45f55', weight: 3.5, className: 'alert-line', interactive: false }).addTo(G.alert);
@@ -567,12 +574,12 @@ function tween(id, to, nd, unit) {
 $('deerrow').innerHTML = T.length ? T.map(tr => `
   <div class="card deer" data-id="${tr.id}" style="--c:${tr.color}">
     <div class="h"><span class="name"><i></i>Deer ${esc(tr.label)}</span><span class="badge" data-k="badge"></span></div>
-    <div class="big"><span class="num" data-k="d">–</span><span class="band" data-k="band"></span></div>
+    <div class="big"><span class="num" data-k="d">–</span><span class="band tip" data-k="band" title="Distance band: how far the deer is from the camera (under 10, 10–25, 25–50, over 50 m). Positions get less precise further out."></span></div>
     <div class="grid2">
-      <div><div class="l">Speed</div><div class="r"><span data-k="sp">–</span></div></div>
-      <div><div class="l">Heading</div><div class="r"><span class="compass" data-k="cmp"></span><span data-k="hd">–</span></div></div>
-      <div><div class="l">90 % range</div><div class="r" data-k="rg">–</div></div>
-      <div class="roadline" data-k="roadbox"><div class="l">Road · towards it</div><div class="r" data-k="road">–</div></div>
+      <div><div class="l tip" title="Walking speed, from the deer's positions on the map over the last half second.">Speed</div><div class="r"><span data-k="sp">–</span></div></div>
+      <div><div class="l tip" title="Direction the deer is walking. 0° is north, 90° is east.">Heading</div><div class="r"><span class="compass" data-k="cmp"></span><span data-k="hd">–</span></div></div>
+      <div><div class="l tip" title="90 % range: the deer is 90 % likely to be between these two distances from the camera.">90 % range</div><div class="r" data-k="rg">–</div></div>
+      <div class="roadline" data-k="roadbox"><div class="l tip" title="Distance to the nearest road, and how fast the deer is closing in on it (negative = walking away).">Road · towards it</div><div class="r" data-k="road">–</div></div>
     </div>
   </div>`).join('') : '<div class="card empty">No deer tracked in this clip.</div>';
 const CARD = {};
@@ -689,6 +696,29 @@ function tick(now) {
 }
 setBase('dusk'); setPlaying(false); fitVideo(); fitAll(); drawLanes();
 requestAnimationFrame(tick);
+</script>
+<script>
+/* instant tooltips: any element with a title shows its explanation right away (no browser delay, no help cursor) */
+(function () {
+  const box = document.createElement('div'); box.id = 'tipbox'; document.body.appendChild(box);
+  let cur = null;
+  function place(e) {
+    const r = box.getBoundingClientRect(), pad = 10;
+    let x = e.clientX + 14, y = e.clientY + 16;
+    if (x + r.width > innerWidth - pad) x = innerWidth - r.width - pad;
+    if (y + r.height > innerHeight - pad) y = e.clientY - r.height - 12;
+    box.style.left = Math.max(pad, x) + 'px'; box.style.top = Math.max(pad, y) + 'px';
+  }
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[title],[data-tip]');
+    if (!el) { box.classList.remove('on'); cur = null; return; }
+    if (el.hasAttribute('title')) { el.dataset.tip = el.getAttribute('title'); el.removeAttribute('title'); }
+    if (!el.dataset.tip) return;
+    cur = el; box.textContent = el.dataset.tip; box.classList.add('on'); place(e);
+  });
+  document.addEventListener('mousemove', e => { if (cur) place(e); });
+  document.addEventListener('mouseout', e => { if (cur && !cur.contains(e.relatedTarget)) { box.classList.remove('on'); cur = null; } });
+})();
 </script>
 </body>
 </html>

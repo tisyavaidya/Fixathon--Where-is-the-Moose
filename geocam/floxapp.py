@@ -28,7 +28,7 @@ MAX_GAP_FRAMES = 8          # a track stays on screen up to 4 s after its last b
 ALERT_M, APPROACH_MPS = 50.0, 0.2
 DETER_M, DETER_MPS = 75.0, 0.1                 # alarm call (deterrent): walking towards a road within 75 m
 BANDS = [(0, 10, "<10 m"), (10, 25, "10–25 m"), (25, 50, "25–50 m"), (50, math.inf, ">50 m")]
-PALETTE = ["#e8833a", "#3f8fc0", "#d9607a", "#4f9a55", "#e0b43a", "#8a6fd0", "#2f9a94", "#b8643a"]   # apricot, sky, rose, leaf, butter, lavender, pond, terracotta
+PALETTE = ["#e8833a", "#3f8fc0", "#d9607a", "#4f9a55", "#c9a227", "#8a6fd0", "#7a5230", "#2f9a94"]   # apricot, sky, rose, leaf, mustard, lavender, bark, pond
 
 
 def band(d):

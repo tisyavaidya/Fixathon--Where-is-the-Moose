@@ -98,17 +98,25 @@ A = load(ss.version)
 cams = sorted(A.cameras, key=lambda c: (A.cameras[c]["site"] != "sattra_gard_field", c))   # field camera first
 cam_label = {c: f"{A.cameras[c]['site'].replace('sattra_gard_', '').replace('_', ' ').capitalize()} camera · "
                 f"{c[-6:]} · facing {A.cameras[c]['camera_heading_deg']}°" for c in cams}
-c0, cm, c1, c2, c4, c3 = st.columns([0.95, 1.45, 1.15, 1.35, 0.5, 0.45], vertical_alignment="bottom")
+c0, cm, c1, c2, c4, c3 = st.columns([1.3, 1.4, 1.1, 1.3, 0.5, 0.4], vertical_alignment="bottom")
 with open(os.path.join(ROOT, "app", "fawn.svg")) as _f:
     FAWN = _f.read()
-c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div class="brand-name">Deer locator</div>'
-            '<div class="brand-sub">Flox · Sättra Gård</div></div></div>', unsafe_allow_html=True)
+c0.markdown(f'<div class="brand"><div class="brand-logo">{FAWN}</div><div><div class="brand-name">Where exactly is that deer?</div>'
+            '<div class="brand-sub">Flox edge cameras · Sättra Gård</div></div></div>', unsafe_allow_html=True)
 mode = cm.segmented_control("Mode", ["Explore", "Guess the deer", "Track log"], default="Explore", key="mode") or "Explore"
-if c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
+DEV = ss.get("dev", False)                  # developer switch lives at the bottom of Explore
+if DEV and c3.button("↻ Reload", help="Re-read teammates' files: tracks.csv, ellipses, geo.py, lens.json, roads",
              use_container_width=True):
     ss.version += 1; st.cache_data.clear(); st.rerun()
 if mode == "Track log":
     LIFE = os.path.join(ROOT, "app", "deerlife.html")
+    st.markdown("""<style>   /* Deer life fits the window: no page scroll */
+      html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section.main { overflow: hidden !important; }
+      .block-container, [data-testid="stMainBlockContainer"] { padding-bottom: .4rem !important; }
+      [data-testid="stElementContainer"]:has(iframe), [data-testid="stIFrame"], iframe[title="st.iframe"] {
+        height: calc(100vh - 205px) !important; min-height: 420px; }
+      [data-testid="stElementContainer"]:has(iframe) { flex: 0 0 auto !important; }   /* wrapper follows, footer sits below */
+    </style>""", unsafe_allow_html=True)
     components.html(deerlife(ss.version, os.path.getmtime(LIFE)), height=780, scrolling=False)
     st.markdown('<div class="foot">Photos and camera positions: Flox · Imagery: Esri World Imagery · Roads: © OpenStreetMap '
                 'contributors (ODbL). Every value is measured from the deer\'s track (results/tracks.csv).</div>',
@@ -116,6 +124,11 @@ if mode == "Track log":
     st.stop()
 if mode == "Guess the deer":
     GAME = os.path.join(ROOT, "app", "game.html")
+    st.markdown("""<style>   /* the game fits the window: no page scroll */
+      html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], section.main { overflow: hidden !important; }
+      .block-container, [data-testid="stMainBlockContainer"] { padding-bottom: .4rem !important; }
+      [data-testid="stIFrame"], iframe[title="st.iframe"] { height: calc(100vh - 175px) !important; min-height: 420px; }
+    </style>""", unsafe_allow_html=True)
     components.html(game(ss.version, os.path.getmtime(GAME)), height=820, scrolling=False)
     st.markdown('<div class="foot">Frames and camera positions: Flox · Imagery: Esri World Imagery · '
                 'Globe: MapLibre GL. Answers are the model\'s positions, not surveyed ground truth.</div>',
@@ -174,14 +187,15 @@ with c4.popover("⬇ Export", use_container_width=True, help="Download positions
                            mime="application/zip", use_container_width=True)
     except Exception as e:                       # the export must never take the player down
         st.caption(f"Export unavailable: {type(e).__name__}: {e}")
-    st.caption("Same files as `extras/export_geojson.py`. Open them in QGIS or geojson.io.")
+    st.caption("Open them in QGIS or geojson.io." + (" Same files as `extras/export_geojson.py`." if DEV else ""))
     st.markdown("**Paths map (HTML)**  \nEvery day clip of this camera on one aerial map, with a density layer.")
     try:
         st.download_button("All day paths, this camera (.html)", paths_html(ss.version, cam), file_name=f"paths_{cam}.html",
                            mime="text/html", use_container_width=True)
     except Exception as e:
         st.caption(f"Paths map unavailable: {type(e).__name__}: {e}")
-    st.caption("Same map as `extras/path_map.py`; open it in a browser.")
+    if DEV:
+        st.caption("Same map as `extras/path_map.py`; open it in a browser.")
 
 # ------------------------------------------------------------------ accuracy and sources
 def accuracy_view(acc, unc, cameras):
@@ -230,13 +244,16 @@ with st.container(key="trust"):
     if page:
         components.html(page[0], height=170 + 220 * ((page[1] + 2) // 3), scrolling=False)
     else:
-        st.caption("Waiting for results/accuracy.json from the geometry track (scripts/pipeline.py --stage accuracy).")
+        st.caption("Accuracy numbers appear here once the camera calibration has been run."
+                   + (" (Needs results/accuracy.json: scripts/pipeline.py --stage accuracy.)" if DEV else ""))
     with st.expander("Data sources"):
         if A.clean_summary:
             cs = [r for r in A.clean_summary if r["camera"] == cam]
             st.caption(f"Box cleaning for this camera: {sum(r['kept'] for r in cs)} of {sum(r['boxes'] for r in cs)} edge-model "
                        "boxes kept (dropped: score under 0.5, outside the image circle, night glare).")
-        st.caption(f"Geometry: {os.path.relpath(A.geo_path, ROOT) if A.geo_path else 'none yet'} · Boxes: {A.boxes_source} · "
-                   f"Tracks: {A.tracks_source or 'none yet'}")
+        if DEV:
+            st.caption(f"Geometry: {os.path.relpath(A.geo_path, ROOT) if A.geo_path else 'none yet'} · Boxes: {A.boxes_source} · "
+                       f"Tracks: {A.tracks_source or 'none yet'}")
 st.markdown('<div class="foot">Clips, camera positions and boxes: Flox · Aerial imagery: Esri World Imagery · '
             'Roads and streets: © OpenStreetMap contributors (ODbL)</div>', unsafe_allow_html=True)
+st.toggle("Developer details", key="dev", help="Show the reload button and where each number comes from (files, scripts).")
