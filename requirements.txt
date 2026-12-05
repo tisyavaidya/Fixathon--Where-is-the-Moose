@@ -1,3 +1,4 @@
+# Mirror of pyproject.toml for pip users; uv users run `uv sync` (see README).
 numpy
 scipy
 opencv-python

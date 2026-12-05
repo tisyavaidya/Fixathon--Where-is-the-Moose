@@ -1,0 +1,7 @@
+# Colours for app/app.py (python app/app.py passes the same as flags, so it works from any folder)
+[theme]
+base = "dark"
+primaryColor = "#ffb547"
+backgroundColor = "#0b1210"
+secondaryBackgroundColor = "#14201c"
+textColor = "#e8efe9"

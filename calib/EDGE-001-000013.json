@@ -1,0 +1,77 @@
+{
+ "camera": "EDGE-001-000013",
+ "recorded": {
+  "lat": 59.406689,
+  "lon": 17.467525,
+  "heading_deg": 174.0
+ },
+ "pose": {
+  "heading_deg": 174.0,
+  "tilt_deg": 19.647,
+  "roll_deg": 0.481,
+  "height_m": 1.414,
+  "de_m": 0.0,
+  "dn_m": 0.0
+ },
+ "lat": 59.406689,
+ "lon": 17.467525,
+ "sweref99tm": [
+  640068.84,
+  6587935.4
+ ],
+ "meta": {
+  "fitted": true,
+  "method": "lines+deer_B",
+  "fit": {
+   "free": [
+    "tilt",
+    "roll"
+   ],
+   "n_ground": 0,
+   "n_far": 0,
+   "n_lines": 5,
+   "cost": 122.872,
+   "converged": true,
+   "pose": {
+    "heading": 174.0,
+    "tilt": 6.717,
+    "roll": 0.481,
+    "height": 1.414,
+    "de": 0.0,
+    "dn": 0.0
+   },
+   "lens": {
+    "f": 822.49,
+    "k1": 0.0
+   },
+   "pose_std": {
+    "tilt": 0.288,
+    "roll": 0.218
+   },
+   "at_bound": [],
+   "pos_shift_m": 0.0,
+   "heading_shift_deg": 0.0,
+   "method": "lines",
+   "held": {
+    "heading": 174.0,
+    "height": 1.414,
+    "de": 0.0,
+    "dn": 0.0
+   }
+  },
+  "note": "heading and position are the recorded values",
+  "pose_std": {
+   "height": 0.085,
+   "tilt": 0.524
+  },
+  "tilt_gravity_deg": 6.72,
+  "ground_slope_deg": 12.93,
+  "deer_ruler": {
+   "fit": "B",
+   "height_m": 1.414,
+   "tilt_deg": 19.647,
+   "animal_height_m": 0.9,
+   "n_boxes": 90
+  }
+ }
+}

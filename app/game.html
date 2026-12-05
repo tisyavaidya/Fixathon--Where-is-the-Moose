@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- "Guess the deer": a spinning globe flies down to Sättra Gård; each round shows one real Flox frame with one
+     deer, the player clicks where it stands, and the model's position is revealed. Data: FloxApp.game_pool(). -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<style>
+:root { --bg: #050a09; --text: #eaf2ec; --muted: #8fa59a; --dim: #5d7268; --line: rgba(255,255,255,.1);
+  --amber: #ffb547; --coral: #ff7a59; --mint: #3ee6b0; --red: #ff4d5e; --sky: #6cc6ff;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+#wrap { position: relative; height: 100vh; border-radius: 22px; overflow: hidden; background: var(--bg); border: 1px solid rgba(255,255,255,.07); }
+#map { position: absolute; inset: 0; }
+#map canvas { outline: none; }
+.stars { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.5s;
+  background-image: radial-gradient(1px 1px at 12% 18%, #fff8, transparent), radial-gradient(1px 1px at 78% 12%, #fff9, transparent),
+    radial-gradient(1.5px 1.5px at 36% 72%, #fff7, transparent), radial-gradient(1px 1px at 88% 64%, #fff8, transparent),
+    radial-gradient(1px 1px at 55% 30%, #fff6, transparent), radial-gradient(1.5px 1.5px at 22% 88%, #fff7, transparent),
+    radial-gradient(1px 1px at 66% 86%, #fff8, transparent), radial-gradient(1px 1px at 92% 34%, #fff6, transparent),
+    radial-gradient(1px 1px at 6% 52%, #fff7, transparent), radial-gradient(1px 1px at 44% 8%, #fff6, transparent); }
+.maplibregl-ctrl-attrib { background: rgba(8,12,11,.7) !important; color: #8fa59a !important; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #b9cbc1 !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+.glass { background: rgba(10,16,14,.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+.fade { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.hidden { opacity: 0; pointer-events: none; transform: translateY(14px); }
+.btn { border: 0; border-radius: 14px; padding: 13px 22px; font-weight: 600; font-size: 15px; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 12px 30px -10px rgba(255,122,89,.8);
+  transition: transform .15s, opacity .2s, filter .2s; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; }
+.btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
+.btn:disabled { opacity: .35; transform: none; cursor: not-allowed; box-shadow: none; }
+.btn.ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.grad { background: linear-gradient(90deg, var(--amber), var(--coral) 45%, var(--mint) 90%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: flow 8s ease-in-out infinite alternate; }
+@keyframes flow { to { background-position: 100% 0; } }
+.warnchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 12px;
+  color: #ffd79a; border: 1px solid rgba(255,181,71,.35); background: rgba(255,181,71,.08); }
+.warnchip i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+/* intro */
+#intro { position: absolute; left: 56px; top: 50%; transform: translateY(-50%); width: 470px; padding: 34px 34px 30px; z-index: 5; }
+#intro.hidden { transform: translate(-20px, -50%); }
+#intro h1 { margin: 12px 0 12px; font: 700 44px/1.02 var(--display); letter-spacing: -.03em; }
+#intro p { color: #c5d4cb; margin: 0 0 22px; font-size: 15px; }
+.how { display: grid; gap: 10px; margin: 0 0 26px; }
+.how div { display: flex; gap: 12px; align-items: flex-start; color: #c5d4cb; font-size: 13.5px; }
+.how b { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--display);
+  background: rgba(255,181,71,.14); color: var(--amber); }
+.intro-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.globe-tag { position: absolute; right: 30px; bottom: 74px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
+.globe-tag b { display: block; color: var(--text); font: 600 15px var(--display); }
+.farm { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.farm .dot { position: absolute; inset: 0; border-radius: 50%; background: var(--amber); border: 2.5px solid #fff; box-shadow: 0 0 16px var(--amber); }
+.farm .pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--amber); animation: fping 1.8s cubic-bezier(0,0,.2,1) infinite; }
+.farm .lbl { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 5px 10px; border-radius: 10px;
+  background: rgba(10,16,14,.85); border: 1px solid rgba(255,181,71,.5); font: 600 12.5px var(--display); color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+.farm .lbl small { display: block; font: 500 11px Inter, sans-serif; color: #ffd79a; }
+@keyframes fping { to { transform: scale(3.4); opacity: 0; } }
+
+/* HUD */
+#hud { position: absolute; top: 18px; right: 18px; z-index: 6; display: flex; gap: 10px; align-items: flex-start; }
+/* compass */
+#compass { width: 92px; height: 92px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+#compass:hover { border-color: rgba(255,181,71,.55); }
+#compass svg { width: 84px; height: 84px; overflow: visible; }
+#rose { transition: transform .35s cubic-bezier(.2,.8,.2,1); transform-origin: 50px 50px; }
+#compass text { font: 700 11px var(--display); fill: #cfe0d6; text-anchor: middle; dominant-baseline: central; }
+#compass text.n { fill: #ff5a6a; font-size: 13px; }
+#camArrow { transition: transform .6s cubic-bezier(.2,.8,.2,1); transform-origin: 50px 50px; }
+.cardinal { font: 700 13px var(--display); color: #fff; text-shadow: 0 1px 3px #000, 0 0 10px #000; pointer-events: none; }
+.cardinal.n { color: #ff7a85; }
+.hudbox { padding: 10px 16px; border-radius: 16px; }
+.hudbox .k { font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.hudbox .v { font: 700 22px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.dots { display: flex; gap: 6px; margin-top: 7px; }
+.dots i { width: 22px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); transition: background .4s; }
+.dots i.done { background: var(--mint); } .dots i.now { background: var(--amber); }
+
+/* round card */
+#card { position: absolute; left: 18px; top: 18px; bottom: 18px; width: 470px; z-index: 6; padding: 20px; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+#card.hidden { transform: translateX(-30px); }
+.card-h { display: flex; justify-content: space-between; align-items: center; }
+.card-h .where { font: 600 16px var(--display); margin-top: 3px; }
+.photo { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+.photo img.f { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.photo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spot { stroke-width: 5; fill: none; animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { stroke-opacity: .35; } }
+.crop { position: absolute; right: 10px; bottom: 10px; width: 34%; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+  border: 2px solid var(--c, var(--amber)); box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.crop img { width: 100%; height: 100%; display: block; }
+.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.6); }
+.ask { font-size: 14.5px; color: #d5e2da; }
+.ask b { color: var(--text); }
+.clues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.clue { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.clue .k { font-size: 10.5px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.clue .v { font: 600 14px var(--display); margin-top: 2px; }
+.actions { margin-top: auto; display: flex; gap: 10px; align-items: center; }
+.tip { color: var(--muted); font-size: 12.5px; }
+.result { display: none; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, rgba(62,230,176,.12), rgba(255,181,71,.08)); border: 1px solid rgba(62,230,176,.3); }
+.result.on { display: block; animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop { from { transform: scale(.92); opacity: 0; } }
+.result .row { display: flex; justify-content: space-between; align-items: baseline; }
+.result .pts { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+.result .verdict { font: 600 17px var(--display); }
+.result .sub { color: #c5d4cb; font-size: 13px; margin-top: 8px; }
+
+/* markers */
+.camm { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); border: 2.5px solid #fff; animation: halo 2.4s ease-out infinite; }
+.camm svg { width: 18px; height: 18px; }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgba(255,181,71,.6); } to { box-shadow: 0 0 0 22px rgba(255,181,71,0); } }
+.guess { width: 30px; height: 42px; transform-origin: 50% 100%; animation: drop .45s cubic-bezier(.3,1.6,.5,1); cursor: grab; }
+.guess svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+@keyframes drop { from { transform: translateY(-30px) scale(.6); opacity: 0; } }
+.answer { position: relative; width: 22px; height: 22px; }
+.answer .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 0 18px var(--c); animation: drop .5s cubic-bezier(.3,1.6,.5,1); }
+.answer .aring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); animation: ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
+@keyframes ping { to { transform: scale(3.6); opacity: 0; } }
+.mtag { padding: 4px 9px; border-radius: 8px; font: 600 12px var(--display); white-space: nowrap; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.mtag.err { background: #fff; color: #0b1210; }
+.mtag.lab { background: rgba(10,16,14,.85); color: #ffe2b0; border: 1px solid rgba(255,181,71,.4); font-size: 11px; padding: 2px 7px; }
+
+/* summary */
+#summary { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 620px; padding: 30px; z-index: 7; text-align: center; }
+#summary.hidden { transform: translate(-50%, -46%); }
+.ring { position: relative; width: 168px; height: 168px; margin: 8px auto 6px; }
+.ring svg { transform: rotate(-90deg); }
+.ring .c { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
+.ring .c b { font: 700 38px/1 var(--display); font-variant-numeric: tabular-nums; }
+.ring .c span { color: var(--muted); font-size: 12px; margin-top: 4px; }
+#rank { font: 700 26px var(--display); margin: 6px 0 2px; }
+.rounds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0 24px; }
+.rd { border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.rd img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.rd div { padding: 7px 4px; font-size: 12px; } .rd b { display: block; font: 700 15px var(--display); }
+.note { color: var(--dim); font-size: 11.5px; margin-top: 14px; }
+.quote { margin-top: 10px; color: #ffe2b0; font: 600 14px var(--display); }
+.mtag.tape { background: var(--amber); color: #10130f; font-size: 12.5px; pointer-events: none; }
+.mtag.dlab { background: rgba(10,16,14,.82); color: #fff; border: 1px solid rgba(255,255,255,.25); font-size: 11px; padding: 2px 7px; }
+.mtag.dlab.major { color: #ffe2b0; border-color: rgba(255,181,71,.6); }
+.maplibregl-ctrl-scale { background: rgba(10,16,14,.8) !important; color: #eaf2ec !important; border-color: #eaf2ec !important;
+  font: 600 11px Inter, sans-serif; padding: 2px 6px; border-radius: 0 0 6px 6px; }
+
+/* the deer talks */
+.bubble { position: relative; max-width: 250px; padding: 9px 13px 10px; border-radius: 16px; background: #fff; color: #0b1210;
+  font: 600 13.5px/1.35 var(--display); box-shadow: 0 12px 30px rgba(0,0,0,.5); animation: bub .5s cubic-bezier(.2,1.5,.4,1) both; }
+.bubble::after { content: ""; position: absolute; left: var(--ax, 50%); bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.below .bubble::after { bottom: auto; top: -8px; border-top-color: transparent; border-bottom: 8px solid #fff; border-top: 0; }
+.bubble .who { display: block; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--c, #ff7a59); margin-bottom: 1px; }
+@keyframes bub { from { transform: scale(.4) translateY(14px); opacity: 0; } }
+.pbubble { position: absolute; z-index: 3; pointer-events: none; max-width: calc(100% - 12px); }
+.pbubble .bubble { max-width: none; }
+.mbubble { margin-bottom: 26px; }
+.speaking .bubble { animation: bub .5s cubic-bezier(.2,1.5,.4,1) both, talk .32s ease-in-out .5s 6 alternate; }
+@keyframes talk { to { transform: translateY(-2px) rotate(-1deg); } }
+#mute { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 8; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 17px; border: 1px solid var(--line); background: rgba(10,16,14,.74); backdrop-filter: blur(12px); }
+#mute:hover { border-color: rgba(255,181,71,.6); }
+.btn.hint { padding: 13px 14px; font-size: 13.5px; }
+.streak { display: none; margin-top: 7px; font: 600 12px var(--display); color: #ffd79a; }
+.streak.on { display: block; animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
+.bonus { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 8px; font: 600 12px var(--display); background: rgba(255,181,71,.15); color: #ffd79a; }
+#fx { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <canvas id="fx"></canvas>
+  <button id="mute" title="Sounds on/off">🔊</button>
+  <div class="stars" id="stars"></div>
+
+  <div class="glass fade" id="intro">
+    <div class="eyebrow">A game · Flox edge cameras</div>
+    <h1>Where exactly is that <span class="grad">deer?</span></h1>
+    <p>Three wildlife cameras watch a farm in Sweden. They see deer, but not where the deer stand. Can you do better than the computer?</p>
+    <div class="how">
+      <div><b>1</b>Look at a real camera frame. One deer is highlighted.</div>
+      <div><b>2</b>Click the aerial map where you think it is standing.</div>
+      <div><b>3</b>See where our model puts it. Closer means more points.</div>
+      <div><b>4</b>Careful: the deer talk back 💬</div>
+    </div>
+    <div class="intro-foot"><button class="btn" id="start">Start · 5 rounds <span>→</span></button><span id="introNote"></span></div>
+  </div>
+  <div class="globe-tag fade" id="globeTag"><b>Sättra Gård, Sweden</b>59.41° N · 17.47° E</div>
+
+  <div id="hud" class="fade hidden">
+    <button class="glass" id="compass" title="Compass: north is red, amber is where the camera looks. Click to reset north up.">
+      <svg viewBox="0 0 100 100"><g id="rose">
+        <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
+        <g stroke="rgba(255,255,255,.35)" stroke-width="1.5">
+          <line x1="50" y1="8" x2="50" y2="14"/><line x1="92" y1="50" x2="86" y2="50"/><line x1="50" y1="92" x2="50" y2="86"/><line x1="8" y1="50" x2="14" y2="50"/></g>
+        <g stroke="rgba(255,255,255,.18)" stroke-width="1">
+          <line x1="79.7" y1="20.3" x2="76.2" y2="23.8"/><line x1="79.7" y1="79.7" x2="76.2" y2="76.2"/><line x1="20.3" y1="79.7" x2="23.8" y2="76.2"/><line x1="20.3" y1="20.3" x2="23.8" y2="23.8"/></g>
+        <text class="n" x="50" y="22">N</text><text x="78" y="50">E</text><text x="50" y="78">S</text><text x="22" y="50">W</text>
+        <g id="camArrow"><line x1="50" y1="50" x2="50" y2="17" stroke="#ffb547" stroke-width="2.5" stroke-dasharray="3 2.5"/>
+          <path d="M50 11 l5 9 h-10 z" fill="#ffb547"/></g>
+        <path d="M50 26 L55 50 L50 47 L45 50 Z" fill="#ff5a6a"/><path d="M50 74 L55 50 L50 53 L45 50 Z" fill="#e8efe9"/>
+        <circle cx="50" cy="50" r="3.5" fill="#0b1210" stroke="#fff" stroke-width="1.5"/></g></svg>
+    </button>
+    <div class="glass hudbox"><div class="k">Round</div><div class="v" id="hRound">1 / 5</div><div class="dots" id="dots"></div></div>
+    <div class="glass hudbox"><div class="k">Score</div><div class="v" id="hScore">0</div><div class="streak" id="hStreak"></div></div>
+  </div>
+
+  <div class="glass fade hidden" id="card">
+    <div class="card-h">
+      <div><div class="eyebrow" id="cTime"></div><div class="where" id="cWhere"></div></div>
+      <span id="cWarn"></span>
+    </div>
+    <div class="photo" id="photo"><img class="f" id="cFrame" alt="camera frame"><svg id="cSvg" preserveAspectRatio="none"></svg>
+      <div class="crop" id="cCropBox"><img id="cCrop" alt="zoomed deer"><span>ZOOM</span></div></div>
+    <div class="ask" id="cAsk"></div>
+    <div class="clues" id="cClues"></div>
+    <div class="result" id="cResult"></div>
+    <div class="actions"><button class="btn" id="lock" disabled>Lock in guess</button><button class="btn ghost hint" id="hint" title="The deer tells you its distance band, for 150 points">🦌 Hint −150</button><span class="tip" id="tip">Click the map to place your pin. Drag it to adjust.</span></div>
+  </div>
+
+  <div class="glass fade hidden" id="summary">
+    <div class="eyebrow">Your result</div>
+    <div class="ring"><svg width="168" height="168"><circle cx="84" cy="84" r="74" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+      <circle id="arc" cx="84" cy="84" r="74" stroke="url(#gr)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465" style="transition: stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)"/>
+      <defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#3ee6b0"/><stop offset=".5" stop-color="#ffb547"/><stop offset="1" stop-color="#ff7a59"/></linearGradient></defs></svg>
+      <div class="c"><b id="sTotal">0</b><span>of 5000</span></div></div>
+    <div id="rank"></div><div class="tip" id="rankSub"></div>
+    <div class="rounds" id="sRounds"></div>
+    <button class="btn" id="again">Play again <span>↻</span></button>
+    <div class="note" id="sNote"></div>
+  </div>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const G = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id), ROUNDS = 5;
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const CAM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const PIN = '<svg viewBox="0 0 30 42"><path d="M15 41s13-13.6 13-25A13 13 0 0 0 2 16c0 11.4 13 25 13 25z" fill="#fff"/><circle cx="15" cy="16" r="6" fill="#0b1210"/></svg>';
+const FARM = G.rounds.length ? G.rounds[0].cam : [59.412, 17.466];
+
+/* ---------- geometry on the ground (metres around a point) ---------- */
+const off = (lat, lon, dE, dN) => [lon + dE / (111320 * Math.cos(lat * Math.PI / 180)), lat + dN / 110540];
+const circle = (lat, lon, r) => Array.from({ length: 73 }, (_, k) => { const a = k / 72 * 2 * Math.PI; return off(lat, lon, r * Math.sin(a), r * Math.cos(a)); });
+function cone(lat, lon, hd, fov, r) {
+  const pts = [[lon, lat]];
+  for (let k = 0; k <= 30; k++) { const b = (hd - fov / 2 + fov * k / 30) * Math.PI / 180; pts.push(off(lat, lon, r * Math.sin(b), r * Math.cos(b))); }
+  pts.push([lon, lat]); return pts;
+}
+function dist(a, b) {                          // [lat, lon] -> metres
+  const R = 6371008.8, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fc = feats => ({ type: 'FeatureCollection', features: feats });
+const poly = c => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [c] }, properties: {} });
+const line = c => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: {} });
+
+/* ---------- the globe ---------- */
+const map = new maplibregl.Map({
+  container: 'map', center: [FARM[1] - 40, 32], zoom: 1.55, maxZoom: 20.5, attributionControl: false, fadeDuration: 0,
+  style: { version: 8, projection: { type: 'globe' },
+    sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 8, 0] },
+    sources: { sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 18, attribution: 'Esri World Imagery' },
+               names: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Esri World Boundaries and Places',
+                        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] } },
+    layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#050a09' } },
+             { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 150 } },
+             // country, region and place names; they fade out before a round so the guessing map stays clean
+             { id: 'names', type: 'raster', source: 'names', paint: { 'raster-fade-duration': 150,
+               'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 14, 1, 17, 0] } }] },
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Frames: Flox' }), 'bottom-right');
+map.addControl(new maplibregl.ScaleControl({ maxWidth: 160, unit: 'metric' }), 'bottom-right');
+let spinning = true;
+(function spin() { if (spinning && !map.isMoving()) { const c = map.getCenter(); map.jumpTo({ center: [c.lng + 0.06, c.lat] }); } requestAnimationFrame(spin); })();
+map.on('mousedown', () => { if (phase === 'intro') spinning = false; });
+map.on('mouseup', () => { if (phase === 'intro') setTimeout(() => { spinning = phase === 'intro'; }, 1500); });
+
+map.on('load', () => {
+  for (const [id, type, paint] of [
+    ['cone', 'fill', { 'fill-color': '#ffb547', 'fill-opacity': .2 }],
+    ['coneEdge', 'line', { 'line-color': '#ffb547', 'line-width': 1.5, 'line-opacity': .7, 'line-dasharray': [2, 2] }],
+    ['rings', 'line', { 'line-color': '#ffffff', 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'], 'line-dasharray': [1, 2] }],
+    ['tape', 'line', { 'line-color': '#ffb547', 'line-width': 2.5, 'line-dasharray': [2, 1.5] }],
+    ['region', 'fill', { 'fill-color': '#3ee6b0', 'fill-opacity': .18 }],
+    ['regionEdge', 'line', { 'line-color': '#3ee6b0', 'line-width': 1.5, 'line-dasharray': [2, 1.5] }],
+    ['linkGlow', 'line', { 'line-color': '#000', 'line-width': 7, 'line-opacity': .35 }],
+    ['link', 'line', { 'line-color': '#ffffff', 'line-width': 3, 'line-dasharray': [1.5, 1.2] }],
+    ['hintband', 'fill', { 'fill-color': '#6cc6ff', 'fill-opacity': .22 }],
+  ]) {
+    const src = id.replace(/Edge|Glow/, '');
+    if (!map.getSource(src)) map.addSource(src, { type: 'geojson', data: fc([]) });
+    map.addLayer({ id, type, source: src, paint, layout: type === 'line' ? { 'line-cap': 'round', 'line-join': 'round' } : {} });
+  }
+});
+map.on('rotate', () => { $('rose').style.transform = `rotate(${-map.getBearing()}deg)`; });
+$('compass').onclick = () => map.easeTo({ bearing: 0, duration: 600 });
+const farmEl = document.createElement('div'); farmEl.className = 'farm';
+farmEl.innerHTML = '<span class="pulse"></span><span class="dot"></span><span class="lbl">Sättra Gård, Sweden<small>🦌 the deer live here</small></span>';
+const farm = new maplibregl.Marker({ element: farmEl }).setLngLat([FARM[1], FARM[0]]).addTo(map);
+const showFarm = on => { farmEl.style.display = on ? '' : 'none'; };
+const setData = (src, feats) => map.getSource(src) && map.getSource(src).setData(fc(feats));
+
+/* ---------- the deer talk: lines, voice, sounds, confetti ---------- */
+const NAMES = ['Astrid', 'Björn', 'Freja', 'Sven', 'Greta', 'Olof', 'Maja', 'Nils', 'Ingrid', 'Lasse', 'Elsa', 'Sixten', 'Tove', 'Bosse', 'Saga'];
+const any = a => a[Math.floor(Math.random() * a.length)];
+const LINES = {
+  hello: ['Hej! Bet you can\'t find me.', 'Ready, steady… find the deer!', 'Psst. Over here. Or am I?', 'I\'m playing hide and seek. You\'re it!',
+    'Don\'t mind me, just being majestic.', 'Is that camera on? Do I look good?', 'I\'m not hiding. I\'m blending in professionally.',
+    'You\'ll never find me. I\'m a ninja with antlers. Well, small antlers.', 'Shh! I\'m on a top-secret snack mission.',
+    'I charge one carrot per photo, by the way.', 'Rate my pose out of ten. Go on.'],
+  near: ['I\'m sooo close you could pet me. Please don\'t.', 'Personal space, camera! I\'m right here.', 'Hi! I\'m basically sitting on your lens.',
+    'Is this a selfie? Am I trending?', 'Close-up time! Get my good side.', 'I can see my reflection in your lens. Looking fabulous.',
+    'Too close? I\'ve been told I have no boundaries.'],
+  field: ['See the tiny speck in the big field? That\'s me. Hi!', 'Field day! Literally. Find me.', 'I\'m the brown dot that isn\'t a molehill.',
+    'Grass, grass, grass, me, grass. Easy, right?', 'This field is my salad bar. Table for one.', 'I\'m practising social distancing from that tractor.',
+    'Out here I\'m basically a pixel. A very cute pixel.', 'Wide open field and you still can\'t see me? Rude.'],
+  forest: ['I\'m hiding between the pines. Pretty good, right?', 'Trees are my best camouflage.', 'Somewhere between pine number 42 and 43.',
+    'I look exactly like a tree stump. On purpose.', 'This forest is my living room. Wipe your feet.', 'Snow, sticks, me. Spot the difference.',
+    'I\'ve been standing behind this tree for an hour. Worth it.', 'The trees and I have an agreement. They hide me, I don\'t eat them. Much.'],
+  morning: ['Ugh, it\'s so early. I haven\'t had my lichen yet.', 'Morning! Breakfast is served: grass, with a side of grass.',
+    'Too early for photos. My fur is a mess.'],
+  afternoon: ['Afternoon snack time. Do not disturb.', 'Lunch break. Very important deer business.', 'Golden hour! Is my fur glowing?'],
+  behind: ['Psst… the camera can\'t see back there. Try the shaded fan.', 'That\'s behind the camera! I\'m not THAT sneaky.',
+    'Wrong way! The camera looks the other way, silly.', 'Are you looking for my cousin? I\'m in front of the lens.'],
+  toofar: ['Whoa, that\'s miles away! I don\'t walk that far before lunch.', 'You put me in another village. I\'m flattered, but no.',
+    'That far? My legs are long, but not THAT long.'],
+  spot: ['Oh! You spotted me in my bath time!', 'Hey! Can\'t a deer have breakfast in peace?', 'Wow. Are you part reindeer?',
+    'Found me! I\'ll tell the herd you\'re a pro.', 'Busted! And I was being so sneaky.', 'Okay, who told you? Was it the squirrel?',
+    'Bullseye! Do you do this for a living?', 'Caught mid-chew. So embarrassing.', 'You found me! Fine. I\'ll pose. Click.',
+    'Exactly here! Have you been following me?', 'Spot on! The fox owes me ten acorns now.'],
+  close: ['Ooh, warm! I could hear you tiptoeing.', 'So close! You stepped on my favourite moss.', 'Nearly! One more hop and you\'d have me.',
+    'Almost! You\'re one sniff away.', 'Close! I felt a breeze from your pin.', 'Very warm! Like a sunny spot in November.',
+    'Ooh, you\'re good. Not perfect, but good.'],
+  ok: ['Not bad! I was just behind that tuft of grass.', 'Close-ish. I moved. Deer do that.', 'A few leaps off, but I like your style.',
+    'Warm-ish. Like yesterday\'s porridge.', 'You\'re in my neighbourhood. Wrong house though.', 'Respectable. My grandma would be impressed. She\'s a deer.',
+    'Half points for enthusiasm!'],
+  far: ['Wrong bush, friend!', 'Lovely spot. Just not my spot.', 'You found a very nice patch of nothing.',
+    'That\'s where my cousin Sven lives. I\'m over here.', 'Brr, cold! Like a frozen pond.', 'Nope. That\'s a rock. I\'m a deer.',
+    'Close if you\'re a hawk. You\'re not a hawk.'],
+  way: ['I\'m over here! Wave if you can see me!', 'Are you looking for me in Norway?', 'Even the camera found me faster. And it\'s a camera.',
+    'Did you close your eyes and click? Be honest.', 'Ice cold. Arctic. Polar bear territory.', 'I\'m a deer, not a teleporter.',
+    'That\'s not even the same postcode.', 'The moose would be laughing right now.'],
+  hint: (lo, hi) => hi ? any([`Okay, okay… I'm between ${lo} and ${hi} metres from the camera.`, `Fine, a clue: ${lo} to ${hi} metres. Don't tell the others.`,
+    `Pssst: somewhere in the ${lo}–${hi} metre ring. That'll cost you.`])
+    : any([`Fine… I'm more than ${lo} metres away. Far, far away.`, `I'm past ${lo} metres. I like my privacy.`]),
+  streak: n => any([`${n} in a row! Are you secretly a wolf?`, `Streak of ${n}! The herd is getting nervous.`, `${n} spotted in a row. Show-off!`,
+    `${n} in a row?! We\'re calling a herd meeting about you.`, `${n}-streak! Are you using binoculars? That\'s cheating.`]),
+  bye: { 'Deer whisperer': ['The herd has voted. You are an honorary deer!', 'You found us all. We\'re moving to Finland.', 'Legend. We\'ll name a fawn after you.'],
+         'Sharp-eyed ranger': ['Not bad, human. Not bad at all.', 'Good eyes! Bring snacks next time.', 'You\'d make a decent fox. That\'s a compliment.'],
+         'Keen tracker': ['Fisheye lenses are tricky. Even for us deer.', 'Practise a bit and we\'ll have nowhere to hide.', 'Halfway to deer whisperer. Keep going!'],
+         'Lost in the woods': ['Don\'t worry. We hide for a living.', 'Better luck next time. We\'ll stand still. Promise. Probably.', 'Even GPS gets lost in the woods sometimes.'] },
+};
+let sound = true, AC = null;
+$('mute').onclick = () => { sound = !sound; $('mute').textContent = sound ? '🔊' : '🔇'; };
+function tone(freqs, dur = .12, type = 'triangle', vol = .14) {
+  if (!sound) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const t = AC.currentTime;
+  freqs.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), s0 = t + i * dur * .8;
+    o.type = type; o.frequency.setValueAtTime(f, s0); g.gain.setValueAtTime(.0001, s0); g.gain.exponentialRampToValueAtTime(vol, s0 + .012);
+    g.gain.exponentialRampToValueAtTime(.0001, s0 + dur); o.connect(g).connect(AC.destination); o.start(s0); o.stop(s0 + dur + .03); });
+}
+const SFX = { pop: () => tone([740], .08), spot: () => tone([523, 659, 784, 1047, 1319], .12), good: () => tone([523, 659, 784], .13),
+              ok: () => tone([523, 587], .15), meh: () => tone([392, 311], .2, 'sine'), hint: () => tone([988, 740], .1, 'sine', .1),
+              start: () => tone([392, 523, 659, 784], .16, 'sine', .1) };
+const fx = $('fx'), ctx = fx.getContext('2d'); let parts = [];
+function confetti(x, y, n = 140) {
+  fx.width = fx.clientWidth; fx.height = fx.clientHeight;
+  const cols = ['#ffb547', '#ff7a59', '#3ee6b0', '#6cc6ff', '#ffffff', '#b6e86a'];
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, r: Math.random() * 6, w: 5 + Math.random() * 6, c: cols[i % cols.length], life: 90 + Math.random() * 50, leaf: Math.random() < .25 }); }
+  if (parts.length === n) requestAnimationFrame(burst);
+}
+function burst() {
+  ctx.clearRect(0, 0, fx.width, fx.height);
+  parts = parts.filter(p => p.life-- > 0);
+  for (const p of parts) { p.vy += .28; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += .15;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, p.life / 40);
+    if (p.leaf) { ctx.font = '16px serif'; ctx.fillText('🍂', -8, 6); } else { ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2); }
+    ctx.restore(); }
+  if (parts.length) requestAnimationFrame(burst); else ctx.clearRect(0, 0, fx.width, fx.height);
+}
+function bubbleHtml(name, text, color) { return `<div class="bubble" style="--c:${color}"><span class="who">${name}</span>${text}</div>`; }
+function photoBubble(r, text) {               // speech bubble over the deer, always fully inside the photo
+  document.querySelectorAll('.pbubble').forEach(b => b.remove());
+  const ph = $('photo'), P = ph.clientWidth, Q = ph.clientHeight, [x1, y1, x2, y2] = r.box;
+  const cx = (x1 + x2) / 2 / G.W * P, top = y1 / G.H * Q, bottom = y2 / G.H * Q;
+  const d = el(bubbleHtml(r.name, text, r.color), 'pbubble speaking');
+  d.style.visibility = 'hidden'; d.style.width = Math.min(260, P - 12) + 'px'; ph.appendChild(d);
+  const w = d.offsetWidth, h = d.offsetHeight;
+  const left = Math.max(6, Math.min(P - w - 6, cx - w / 2));
+  const above = top - h - 14 >= 4;               // no room above the deer: put the bubble below it
+  d.classList.toggle('below', !above);
+  d.style.left = left + 'px';
+  d.style.top = (above ? top - h - 14 : Math.min(Q - h - 4, bottom + 14)) + 'px';
+  d.firstElementChild.style.setProperty('--ax', Math.max(16, Math.min(w - 16, cx - left)) + 'px');
+  d.style.visibility = '';
+}
+
+/* ---------- game state ---------- */
+let phase = 'intro', rounds = [], k = 0, total = 0, results = [], guess = null, mk = {}, streak = 0, hinted = false;
+$('introNote').innerHTML = G.geometry === 'stand-in' ? '<span class="warnchip"><i></i>Stand-in geometry: answers not final</span>' : '';
+if (!G.rounds.length) { $('start').disabled = true; $('introNote').textContent = 'No deer with a ground position yet: the game needs geometry.'; }
+const pad = () => ({ left: Math.min(520, innerWidth * .45), right: 60, top: 90, bottom: 60 });
+function marker(el, ll, opts = {}) { return new maplibregl.Marker({ element: el, ...opts }).setLngLat([ll[1], ll[0]]).addTo(map); }
+function el(html, cls) { const d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; return d; }
+function clearRound() { Object.values(mk).forEach(m => m && m.remove()); mk = {}; ['region', 'link', 'hintband', 'tape'].forEach(s => setData(s, [])); guess = null; hinted = false;
+  document.querySelectorAll('.pbubble').forEach(b => b.remove()); }
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+function pick() {                              // 5 rounds, every camera if possible, new order each game
+  const pool = [...G.rounds].sort(() => Math.random() - .5), out = [], seen = new Set();
+  for (const r of pool) if (out.length < ROUNDS && !seen.has(r.camera)) { out.push(r); seen.add(r.camera); }
+  for (const r of pool) if (out.length < ROUNDS && !out.includes(r)) out.push(r);
+  const names = [...NAMES].sort(() => Math.random() - .5);
+  return out.sort(() => Math.random() - .5).map((r, j) => ({ ...r, name: names[j % names.length] }));
+}
+function startGame() {
+  rounds = pick(); k = 0; total = 0; results = []; streak = 0; $('hStreak').className = 'streak'; SFX.start();
+  $('dots').innerHTML = rounds.map(() => '<i></i>').join('');
+  show('intro', false); show('globeTag', false); show('summary', false); $('stars').style.opacity = 0;
+  spinning = false; showFarm(false); goRound(true);
+}
+function goRound(fromSpace) {
+  clearRound(); phase = 'flying';
+  const r = rounds[k], [la, lo] = r.cam;
+  show('card', false);
+  $('hRound').textContent = `${k + 1} / ${rounds.length}`; $('hScore').textContent = total;
+  [...$('dots').children].forEach((d, j) => d.className = j < k ? 'done' : j === k ? 'now' : '');
+  setData('cone', [poly(cone(la, lo, r.heading, 110, 70))]);
+  const RINGS = [5, 10, 20, 30, 40, 50, 60], at = (d, b) => off(la, lo, d * Math.sin(b * Math.PI / 180), d * Math.cos(b * Math.PI / 180));
+  const ringF = d => ({ ...line(circle(la, lo, d)), properties: { w: d % 50 === 0 || d === 10 ? 1.8 : 1, o: d % 50 === 0 || d === 10 ? .75 : .4 } });
+  const axis = { ...line([[lo, la], at(65, r.heading)]), properties: { w: 1.2, o: .55 } };
+  setData('rings', [...RINGS.map(ringF), axis]);
+  mk.cam = marker(el(CAM_ICON, 'camm'), r.cam);
+  [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([c, b]) => { const q = at(67, b);
+    mk['c' + c] = marker(el(c, 'cardinal' + (c === 'N' ? ' n' : '')), [q[1], q[0]]); });
+  $('camArrow').style.transform = `rotate(${r.heading}deg)`;
+  RINGS.forEach(d => { const q = at(d, r.heading - 6);                 // labels along the camera's view line
+    mk['r' + d] = marker(el(`${d} m`, 'mtag dlab' + (d % 50 === 0 || d === 10 ? ' major' : '')), [q[1], q[0]]); });
+  const bb = new maplibregl.LngLatBounds([lo, la], [lo, la]);              // whole 60 m fan on screen
+  for (let b = r.heading - 65; b <= r.heading + 65; b += 10) bb.extend(at(62, b));
+  bb.extend(at(8, r.heading + 180));
+  const view = map.cameraForBounds(bb, { padding: pad() }) || { center: [lo, la], zoom: 18.5 };
+  const prev = k > 0 ? rounds[k - 1].camera : null;
+  map.flyTo({ center: view.center, zoom: Math.min(view.zoom, 19.6), bearing: 0, pitch: 0, essential: true,
+              duration: fromSpace ? 7000 : prev === r.camera ? 900 : 3200, curve: fromSpace ? 1.7 : 1.3 });
+  fillCard(r);
+  map.once('moveend', () => { phase = 'guess'; show('card', true); show('hud', true);
+    const hour = +r.time_local.slice(11, 13);
+    const pool = r.dist < 6 ? LINES.near : r.site === 'field' ? [...LINES.field, ...LINES.hello] : [...LINES.forest, ...LINES.hello];
+    const t = Math.random() < .25 ? any(hour < 10 ? LINES.morning : hour >= 12 ? LINES.afternoon : LINES.hello) : any(pool);
+    const line = (Math.random() < .5 ? `Hej, I'm ${r.name}! ` : '') + t;
+    setTimeout(() => photoBubble(r, line), 450); });
+}
+function fillCard(r) {
+  $('cTime').textContent = `${r.time_local.slice(0, 10)} · ${r.time_local.slice(11, 16)}`;
+  $('cWhere').textContent = `${r.site[0].toUpperCase() + r.site.slice(1)} camera · ${r.camera.slice(-6)}`;
+  $('cWarn').innerHTML = G.geometry === 'stand-in' ? '<span class="warnchip"><i></i>stand-in</span>' : '';
+  $('cFrame').src = r.frame; $('cCrop').src = r.crop; $('cCropBox').style.setProperty('--c', r.color);
+  const [x1, y1, x2, y2] = r.box, p = 14;
+  $('cSvg').setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
+  $('cSvg').innerHTML = `<defs><mask id="m"><rect width="${G.W}" height="${G.H}" fill="#fff"/><rect x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="14" fill="#000"/></mask></defs>
+    <rect width="${G.W}" height="${G.H}" fill="#000" opacity=".5" mask="url(#m)"/>
+    <rect class="spot" x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="14" stroke="${r.color}"/>`;
+  $('cAsk').innerHTML = `The camera is the <b>orange pin</b>, looking <b>${COMPASS[Math.round(r.heading / 45) % 8]}</b> (the shaded fan). <b>Where is this deer standing?</b>`;
+  $('cClues').innerHTML = [['Facing', `${r.heading}° ${COMPASS[Math.round(r.heading / 45) % 8]}`], ['Box height', `${Math.round(r.box[3] - r.box[1])} px`],
+    ['Foot point', `${Math.round((r.box[0] + r.box[2]) / 2)}, ${Math.round(r.box[3])}`]]
+    .map(([a, b]) => `<div class="clue"><div class="k">${a}</div><div class="v">${b}</div></div>`).join('');
+  $('cResult').className = 'result'; $('lock').disabled = true; $('lock').textContent = 'Lock in guess';
+  $('lock').onclick = lockIn; $('tip').textContent = 'Click the map to place your pin. Drag it to adjust.';
+  $('hint').style.display = ''; $('hint').disabled = false; $('hint').onclick = () => giveHint(r);
+}
+/* measuring tape: camera -> mouse (or -> your pin), with the distance */
+const fmtM = d => `${d < 10 ? d.toFixed(1) : Math.round(d)} m`;
+function tapeTo(ll, what) {
+  const r = rounds[k]; setData('tape', [line([[r.cam[1], r.cam[0]], [ll[1], ll[0]]])]);
+  if (!mk.tape) mk.tape = marker(el('', 'mtag tape'), ll, { anchor: 'left', offset: [16, -2] });
+  mk.tape.setLngLat([ll[1], ll[0]]); mk.tape.getElement().textContent = `${fmtM(dist(r.cam, ll))} ${what}`;
+}
+function clearTape() { setData('tape', []); if (mk.tape) { mk.tape.remove(); mk.tape = null; } }
+function pinTip() { $('tip').innerHTML = `Your pin is <b>${fmtM(dist(rounds[k].cam, guess))}</b> from the camera. Drag it to adjust.`; }
+map.on('mousemove', e => { if (phase === 'guess') tapeTo([e.lngLat.lat, e.lngLat.lng], 'from camera'); });
+map.getCanvas().addEventListener('mouseleave', () => { if (phase === 'guess') guess ? tapeTo(guess, '· your pin') : clearTape(); });
+map.on('click', e => {
+  if (phase !== 'guess') return;
+  const ll = [e.lngLat.lat, e.lngLat.lng];
+  if (!mk.guess) {
+    mk.guess = marker(el(PIN, 'guess'), ll, { anchor: 'bottom', draggable: true });
+    mk.guess.on('drag', () => { const p = mk.guess.getLngLat(); guess = [p.lat, p.lng]; tapeTo(guess, '· your pin'); pinTip(); });
+  } else mk.guess.setLngLat(e.lngLat);
+  guess = ll; $('lock').disabled = false; SFX.pop(); pinTip(); nudge();
+});
+let nudged = 0;
+function nudge() {                             // the deer complains if the pin is somewhere the camera can't see
+  const r = rounds[k], d = dist(r.cam, guess);
+  const b = Math.atan2((guess[1] - r.cam[1]) * Math.cos(r.cam[0] * Math.PI / 180), guess[0] - r.cam[0]) * 180 / Math.PI;
+  const off = Math.abs(((b - r.heading) % 360 + 540) % 360 - 180);
+  const t = d > 3 && off > 75 ? any(LINES.behind) : d > 75 ? any(LINES.toofar) : null;
+  if (t && Date.now() - nudged > 2500) { nudged = Date.now(); photoBubble(r, t); }
+}
+function giveHint(r) {
+  if (phase !== 'guess' || hinted) return;
+  hinted = true; $('hint').disabled = true; SFX.hint();
+  const b = [[0, 10], [10, 25], [25, 50], [50, 0]].find(([lo, hi]) => !hi || r.dist < hi), [la, lo] = r.cam;
+  const outer = b[1] || 120, inner = circle(la, lo, b[0]).reverse();
+  setData('hintband', [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: b[0] ? [circle(la, lo, outer), inner] : [circle(la, lo, outer)] } }]);
+  photoBubble(r, LINES.hint(b[0], b[1]));
+  $('tip').textContent = 'The blue ring is where the deer says it is. Hint costs 150 points.';
+}
+function verdict(e) { return e < 3 ? ['Spot on!', '🎯'] : e < 8 ? ['So close', '🔥'] : e < 20 ? ['Not bad', '👍'] : e < 50 ? ['Right area', '🧭'] : ['Way off', '🌲']; }
+function lockIn() {
+  if (!guess || phase !== 'guess') return;
+  phase = 'reveal'; const r = rounds[k], ans = r.answer, err = dist(guess, ans);
+  streak = err < 10 ? streak + 1 : 0;
+  const bonus = streak >= 2 ? Math.min(200, 50 * (streak - 1)) : 0;
+  const pts = Math.max(0, Math.round(1000 * Math.exp(-err / 12)) - (hinted ? 150 : 0) + bonus);
+  total += pts; results.push({ r, err, pts });
+  $('hint').style.display = 'none'; document.querySelectorAll('.pbubble').forEach(b => b.remove()); clearTape();
+  const mood = err < 3 ? 'spot' : err < 8 ? 'close' : err < 20 ? 'ok' : err < 50 ? 'far' : 'way';
+  const quip = streak >= 2 && Math.random() < .6 ? LINES.streak(streak) : any(LINES[mood]);
+  ({ spot: SFX.spot, close: SFX.good, ok: SFX.ok, far: SFX.meh, way: SFX.meh })[mood]();
+  setTimeout(() => { mk.say = marker(el(bubbleHtml(r.name, quip, r.color), 'mbubble speaking'), ans, { anchor: 'bottom' });
+    if (mood === 'spot' || streak >= 3) { const p = map.project([ans[1], ans[0]]); confetti(p.x, p.y); } }, 750);
+  $('hStreak').textContent = streak >= 2 ? `🔥 ${streak} in a row` : ''; $('hStreak').className = 'streak' + (streak >= 2 ? ' on' : '');
+  if (mk.guess) mk.guess.setDraggable(false);
+  const a = el('<span class="aring"></span><span class="core"></span>', 'answer'); a.style.setProperty('--c', r.color);
+  mk.ans = marker(a, ans);
+  if (r.region) setData('region', [poly(r.region.map(([la, lo]) => [lo, la]))]);
+  const t0 = performance.now(), g = [guess[1], guess[0]], b = [ans[1], ans[0]];
+  (function grow(now) { const q = Math.min(1, (now - t0) / 700), e = 1 - (1 - q) ** 3;
+    setData('link', [line([g, [g[0] + (b[0] - g[0]) * e, g[1] + (b[1] - g[1]) * e]])]); if (q < 1) requestAnimationFrame(grow); })(t0);
+  mk.err = marker(el(`${err < 10 ? err.toFixed(1) : Math.round(err)} m off`, 'mtag err'), [(guess[0] + ans[0]) / 2, (guess[1] + ans[1]) / 2]);
+  const bb = new maplibregl.LngLatBounds(g, g).extend(b).extend([r.cam[1], r.cam[0]]);
+  map.fitBounds(bb, { padding: pad(), maxZoom: 19.4, duration: 1200 });
+  const [v, icon] = verdict(err);
+  $('cResult').innerHTML = `<div class="row"><span class="verdict">${icon} ${v}</span><span class="pts" id="ptsNum">+0</span></div>
+    <div class="sub">You put ${r.name} <b>${fmtM(dist(r.cam, guess))}</b> from the camera; the model says <b>${fmtM(r.dist)}</b>. You were <b>${err < 10 ? err.toFixed(1) : Math.round(err)} m</b> from the model's spot (deer ${r.label}).
+    ${r.region ? 'The green area is the model\'s own 90 % region.' : ''}</div>
+    ${bonus ? `<span class="bonus">🔥 Streak bonus +${bonus}</span> ` : ''}${hinted ? '<span class="bonus">Hint −150</span>' : ''}`;
+  $('cResult').className = 'result on';
+  countUp($('ptsNum'), pts, '+'); countUp($('hScore'), total, '', total - pts);
+  $('lock').disabled = false; $('lock').textContent = k + 1 < rounds.length ? 'Next round →' : 'See my result →';
+  $('lock').onclick = () => { k++; k < rounds.length ? goRound(false) : endGame(); };
+  $('tip').textContent = '';
+  [...$('dots').children][k].className = 'done';
+}
+function countUp(node, to, prefix = '', from = 0) {
+  const t0 = performance.now();
+  (function go(now) { const q = Math.min(1, (now - t0) / 900), e = 1 - (1 - q) ** 3; node.textContent = prefix + Math.round(from + (to - from) * e);
+    if (q < 1) requestAnimationFrame(go); })(t0);
+}
+function endGame() {
+  phase = 'summary'; show('card', false); show('hud', false); clearRound();
+  ['cone', 'rings'].forEach(s => setData(s, []));
+  map.flyTo({ center: [FARM[1], FARM[0] - 6], zoom: 1.7, duration: 5200, curve: 1.6, padding: { left: 0, right: 0, top: 0, bottom: 0 }, essential: true });
+  map.once('moveend', () => { spinning = true; $('stars').style.opacity = 1; showFarm(true); });
+  const max = rounds.length * 1000;
+  const [rank, sub] = total >= .8 * max ? ['Deer whisperer', 'You read a fisheye lens like a map.'] : total >= .5 * max ? ['Sharp-eyed ranger', 'Most of your pins landed near the deer.']
+    : total >= .25 * max ? ['Keen tracker', 'Distances in a fisheye lens are tricky. That is why we built this.'] : ['Lost in the woods', 'Hard, isn\'t it? That is exactly why the camera needs geometry.'];
+  $('rank').innerHTML = `<span class="grad">${rank}</span>`; $('rankSub').innerHTML = `${sub}<div class="quote">🦌 “${any(LINES.bye[rank])}” · the herd</div>`;
+  setTimeout(() => { if (total >= .5 * max) confetti(fx.clientWidth / 2, fx.clientHeight / 2, 220); }, 2600);
+  $('sRounds').innerHTML = results.map(x => `<div class="rd"><img src="${x.r.crop}" alt=""><div><b>${x.pts}</b>${x.r.name} · ${x.err < 10 ? x.err.toFixed(1) : Math.round(x.err)} m</div></div>`).join('');
+  $('sNote').textContent = G.geometry === 'stand-in' ? 'Answers come from stand-in geometry for now; they become the real model\'s positions when geo.py lands.'
+    : 'Answers are our model\'s positions, not surveyed ground truth.';
+  $('sTotal').textContent = '0';
+  setTimeout(() => { show('summary', true); countUp($('sTotal'), total); $('arc').style.strokeDashoffset = 465 * (1 - Math.min(1, total / max)); }, 1800);
+}
+$('start').onclick = startGame;
+$('again').onclick = () => { $('arc').style.strokeDashoffset = 465; startGame(); };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('lock').disabled && phase !== 'flying') $('lock').click(); });
+</script>
+</body>
+</html>

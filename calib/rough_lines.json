@@ -1,0 +1,281 @@
+{
+ "_note": "Rough clicks (read off the median day frames by eye); scripts/trace_lines.py --rough snaps them onto the image -> calib/lines.json. Horizon = base of the far tree line across the field (distance_m only sets the small dip below the true horizon).",
+ "lines": [
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t1",
+   "points": [
+    [
+     225,
+     60
+    ],
+    [
+     216,
+     250
+    ],
+    [
+     208,
+     390
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t2",
+   "points": [
+    [
+     392,
+     30
+    ],
+    [
+     380,
+     220
+    ],
+    [
+     370,
+     390
+    ]
+   ],
+   "sigma": 6
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t3",
+   "points": [
+    [
+     612,
+     20
+    ],
+    [
+     610,
+     180
+    ],
+    [
+     607,
+     330
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t4",
+   "points": [
+    [
+     884,
+     20
+    ],
+    [
+     880,
+     180
+    ],
+    [
+     877,
+     320
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t5",
+   "points": [
+    [
+     990,
+     10
+    ],
+    [
+     990,
+     150
+    ],
+    [
+     990,
+     295
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t6",
+   "points": [
+    [
+     1395,
+     20
+    ],
+    [
+     1410,
+     190
+    ],
+    [
+     1425,
+     350
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000013",
+   "kind": "vertical",
+   "name": "t7",
+   "points": [
+    [
+     1495,
+     20
+    ],
+    [
+     1518,
+     200
+    ],
+    [
+     1540,
+     395
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000067",
+   "kind": "vertical",
+   "name": "t1",
+   "points": [
+    [
+     1288,
+     20
+    ],
+    [
+     1283,
+     250
+    ],
+    [
+     1275,
+     450
+    ]
+   ],
+   "sigma": 10,
+   "search": 25
+  },
+  {
+   "camera": "EDGE-001-000067",
+   "kind": "vertical",
+   "name": "t2",
+   "points": [
+    [
+     1662,
+     10
+    ],
+    [
+     1695,
+     230
+    ],
+    [
+     1725,
+     460
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000067",
+   "kind": "vertical",
+   "name": "t3",
+   "points": [
+    [
+     270,
+     195
+    ],
+    [
+     270,
+     300
+    ],
+    [
+     270,
+     405
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000067",
+   "kind": "vertical",
+   "name": "t4",
+   "sigma": 4,
+   "points": [
+    [
+     1545,
+     100
+    ],
+    [
+     1545,
+     250
+    ],
+    [
+     1545,
+     400
+    ]
+   ]
+  },
+  {
+   "camera": "EDGE-001-000068",
+   "kind": "horizon",
+   "name": "treeline",
+   "mode": "edge",
+   "polarity": "dark_above",
+   "search": 14,
+   "distance_m": 250,
+   "points": [
+    [
+     300,
+     395
+    ],
+    [
+     400,
+     380
+    ],
+    [
+     500,
+     366
+    ],
+    [
+     600,
+     357
+    ],
+    [
+     700,
+     350
+    ],
+    [
+     800,
+     347
+    ],
+    [
+     900,
+     344
+    ],
+    [
+     1000,
+     342
+    ],
+    [
+     1100,
+     342
+    ],
+    [
+     1200,
+     345
+    ],
+    [
+     1300,
+     350
+    ],
+    [
+     1400,
+     357
+    ],
+    [
+     1500,
+     366
+    ]
+   ]
+  }
+ ]
+}

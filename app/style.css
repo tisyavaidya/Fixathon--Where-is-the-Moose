@@ -1,0 +1,45 @@
+/* Streamlit chrome around the player (app/player.html has its own styles). */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap');
+
+.stApp {
+  background:
+    radial-gradient(60% 50% at 10% 0%, rgba(62, 230, 176, .07), transparent 70%),
+    radial-gradient(50% 45% at 95% 5%, rgba(255, 181, 71, .07), transparent 70%),
+    #0b1210;
+  font-family: Inter, system-ui, sans-serif;
+}
+[data-testid="stHeader"] { background: transparent; height: 0; }
+[data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stSidebarCollapsedControl"] { display: none; }
+.block-container { padding: 1.1rem 1.6rem 2rem; max-width: 1680px; }
+[data-testid="stVerticalBlock"] { gap: .7rem; }
+iframe { border: 0; }
+
+.brand { display: flex; align-items: center; gap: .7rem; padding-bottom: .2rem; }
+.brand-logo {
+  width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem;
+  background: linear-gradient(135deg, #ffb547, #ff7a59); box-shadow: 0 8px 22px -6px rgba(255, 122, 89, .6);
+}
+.brand-name { font: 700 1.02rem/1.1 'Space Grotesk', Inter, sans-serif; color: #eaf2ec; }
+.brand-sub { color: #8fa59a; font-size: .78rem; }
+
+[data-testid="stWidgetLabel"] p { color: #8fa59a; font-size: .74rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+[data-baseweb="select"] > div {
+  border-radius: 12px; background: #111b18; border-color: rgba(255, 255, 255, .08); transition: border-color .2s;
+}
+[data-baseweb="select"] > div:hover { border-color: rgba(255, 181, 71, .5); }
+.stButton > button {
+  border-radius: 12px; height: 40px; background: #111b18; border: 1px solid rgba(255, 255, 255, .08); color: #eaf2ec;
+  transition: border-color .2s, color .2s, transform .15s;
+}
+.stButton > button:hover { border-color: rgba(255, 181, 71, .6); color: #ffb547; transform: translateY(-1px); }
+
+[data-testid="stExpander"] details { border-radius: 16px; border: 1px solid rgba(255, 255, 255, .07); background: #111b18; }
+[data-testid="stExpander"] summary p { font-weight: 600; }
+[data-testid="stExpander"] summary:hover p { color: #ffb547; }
+.foot { margin-top: .4rem; color: #5d7268; font-size: .78rem; }
+
+/* mode switch */
+[data-testid="stButtonGroup"] button { border-radius: 12px; background: #111b18; border-color: rgba(255, 255, 255, .08); height: 40px; }
+[data-testid="stButtonGroup"] button[kind="segmented_controlActive"] {
+  background: linear-gradient(135deg, rgba(255, 181, 71, .22), rgba(255, 122, 89, .18)); border-color: rgba(255, 181, 71, .55); color: #ffd79a;
+}

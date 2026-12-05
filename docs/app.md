@@ -1,0 +1,59 @@
+# App (Flox clips)
+
+![the app](img/app.jpg)
+
+```
+uv sync                                # or: pip install -r requirements.txt
+# put flox_challenge_a_pixel_to_gps/ in data/ (kept out of git)
+uv run python scripts/fetch_roads.py         # optional: data/roads.geojson is in the repo (© OpenStreetMap contributors, ODbL); this refreshes it
+uv run python app/app.py               # opens the Streamlit app in the browser
+```
+Pick the camera and clip at the top. The player below runs in the browser (`app/player.html`), so playback is smooth:
+- **Left:** the clip frame with the edge-model boxes, foot points, short foot trails and labels with the distance.
+  Between the edge model's boxes (it boxes about every 4th frame) the box is drawn dashed, interpolated.
+- **Right:** the aerial map (Dusk, Aerial or Streets), with
+  - the camera pin;
+  - the viewshed: the image circle projected onto the ground, shaded by range (10, 25 and 50 m);
+  - deer gliding along their tracks, with heading arrows, trails and their 90 % regions;
+  - roads, and a road alert when a deer is within 50 m of a road and heading towards it.
+- **Timeline:** play, step, speed (0.5–4×) and one lane per deer track; drag to scrub. Keys: space, ← and →.
+- **Road alert and deterrent:** for every deer the app finds the nearest OpenStreetMap road (metres, in SWEREF 99 TM)
+  and the part of the deer's speed that points at it. **Alert** (red): within 50 m and approaching at ≥ 0.2 m/s.
+  **Deterrent** (amber, simulated): walking towards a road (≥ 0.1 m/s) within 75 m, the camera plays a synthesised
+  deer alarm bark (at most every 4 s per deer), with sound waves from the camera; mute with "Alarm sound".
+- **Below:** deer in view, nearest, fastest, road alerts, and a card per deer (distance, band, speed, heading,
+  90 % range, road). Hover a card to highlight that deer in the frame and on the map. Then the accuracy panel.
+
+**Guess the deer** (switch at the top, `app/game.html`): a spinning globe flies down to Sättra Gård. Each of 5 rounds
+shows a real frame with one deer spotlighted; click the aerial map where you think it stands, then see where the
+model puts it, how far off you were and your points (1000 × e^(−error / 12 m)). The answers are the model's
+positions, not surveyed ground truth. Needs internet (MapLibre GL, Esri imagery, fonts).
+To judge distance: rings every 10 m labelled along the camera's view line, a scale bar, and a measuring tape from the
+camera to the mouse. Each deer has a name and teases you in a speech bubble; a hint (−150) tells its distance band;
+close guesses in a row earn a streak bonus; spot-on guesses get confetti. Sounds can be muted (🔊).
+
+**Deer life** (`app/deerlife.html`, data from `FloxApp.deer_profiles()`): every tracked deer, with real numbers from
+its track (distance walked, speed, closest approach to the camera and to a road, time standing still) and a made-up
+personality to go with them.
+- **Deer Dating:** swipe through profile cards. A match shows a chat and the deer's route on the aerial map.
+- **Deer Strava:** each track as an activity, with a route map, pace, kudos and leaderboards. Speeds over 50 km/h are
+  flagged automatically as geometry errors (stand-in lens model near the horizon), not deer.
+- **The Sättra Times:** a spinning tabloid front page for any deer, with its last known GPS position. Can be downloaded
+  as a PNG for slides.
+
+The app reads the other tracks' files when they exist and says what is still missing:
+
+| From | File |
+|---|---|
+| Geometry | `geo.py` with `pixel_to_latlon(camera, u, v)` (optional `camera_latlon`), and `calib/lens.json` (`cx`, `cy`, `R`, `f`) |
+| Geometry | `results/accuracy.json` |
+| Tracks | `results/boxes_clean.csv`, `results/tracks.csv` |
+| Tracks | `results/uncertainty/ellipses.geojson` and `results/uncertainty/summary.json` |
+
+The app loads the real `geo.py` and `calib/` (see [geometry.md](geometry.md)). Without them it falls back to
+`tests/stand_in_geo.py` and shows a STAND-IN banner; numbers from the stand-in are not results.
+Press **Reload teammates' files** in the sidebar after a push.
+The video plan and slides are in [storyboard.md](storyboard.md).
+The old dunes app is `app/app_dunes.py`.
+
+**Credits:** clips, camera positions and boxes: Flox. Aerial imagery: Esri World Imagery. Roads: © OpenStreetMap contributors (ODbL).

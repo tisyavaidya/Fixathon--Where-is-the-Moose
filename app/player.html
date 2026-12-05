@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Browser player for app.py: one Flox clip, its frames, boxes, tracks and map. Everything moves here, in the
+     browser, so playback is smooth. Data comes in the JSON block below (geocam/floxapp.py FloxApp.bundle). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg: #0b1210; --card: #111b18; --card2: #15211d; --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
+  --text: #eaf2ec; --muted: #8fa59a; --dim: #5d7268;
+  --amber: #ffb547; --coral: #ff7a59; --mint: #3ee6b0; --red: #ff4d5e; --sky: #6cc6ff;
+  --display: 'Space Grotesk', Inter, system-ui, sans-serif; --sans: Inter, system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; color: var(--text); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.num { font-family: var(--display); font-variant-numeric: tabular-nums; }
+
+/* -------- header -------- */
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 16px 2px 14px; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.title { margin: 4px 0 0; font: 700 30px/1.1 var(--display); letter-spacing: -.02em; }
+.title em { font-style: normal; background: linear-gradient(90deg, var(--amber), var(--coral) 45%, var(--mint) 90%);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: flow 9s ease-in-out infinite alternate; }
+@keyframes flow { to { background-position: 100% 0; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line); color: #cfe0d6; white-space: nowrap; }
+.chip svg { width: 14px; height: 14px; opacity: .8; }
+.chip.warn { color: #ffd79a; border-color: rgba(255,181,71,.35); background: rgba(255,181,71,.08); }
+.chip.warn i { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+/* -------- alert -------- */
+.alert { display: none; align-items: center; gap: 12px; margin: 0 0 12px; padding: 11px 16px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255,77,94,.22), rgba(255,77,94,.06)); border: 1px solid rgba(255,77,94,.55);
+  color: #ffdfe2; animation: glow 1.5s ease-in-out infinite; }
+.alert.on { display: flex; }
+.alert.deter { background: linear-gradient(90deg, rgba(255,181,71,.22), rgba(255,181,71,.05)); border-color: rgba(255,181,71,.6); color: #ffe7bf;
+  animation: glowA 1.5s ease-in-out infinite; }
+.alert.deter .dot { background: var(--amber); animation: pingA 1.2s infinite; }
+@keyframes glowA { 50% { box-shadow: 0 0 28px rgba(255,181,71,.35); } }
+@keyframes pingA { 70% { box-shadow: 0 0 0 10px rgba(255,181,71,0); } 0% { box-shadow: 0 0 0 0 rgba(255,181,71,.8); } }
+.cam .wave { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%;
+  border: 3px solid var(--amber); animation: wave 1.6s ease-out forwards; pointer-events: none; }
+@keyframes wave { from { transform: scale(1); opacity: .95; } to { transform: scale(7); opacity: 0; } }
+.cam { position: relative; }
+.callpill { display: none; color: #10130f; background: var(--amber); border-color: transparent; font-weight: 700; animation: blink .5s steps(2) 4; }
+.callpill.on { display: inline-flex; }
+.deer.scaring { border-color: rgba(255,181,71,.7); box-shadow: 0 0 24px -4px rgba(255,181,71,.55); }
+.badge.scare { color: #10130f; background: var(--amber); border-color: var(--amber); }
+.ghostbtn.wide { width: auto; padding: 0 12px; border-radius: 12px; font-size: 12.5px; gap: 6px; display: inline-flex; align-items: center; }
+.ghostbtn.wide.off { color: var(--dim); }
+.alert b { color: #fff; }
+.alert .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,77,94,.8); animation: ping 1.2s infinite; flex: none; }
+@keyframes glow { 50% { box-shadow: 0 0 28px rgba(255,77,94,.35); } }
+@keyframes ping { 70% { box-shadow: 0 0 0 10px rgba(255,77,94,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,94,0); } }
+
+/* -------- stage -------- */
+.stage { display: grid; grid-template-columns: 1.22fr 1fr; gap: 14px; height: var(--stage-h, 470px); }
+.card { position: relative; border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 20px 50px -20px rgba(0,0,0,.6); }
+.video { background: #050807; display: grid; place-items: center; }
+.vbox { position: relative; }
+.vbox img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: opacity .16s linear; }
+.vbox svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vignette { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 50%, transparent 60%, rgba(0,0,0,.45)); }
+.hud { position: absolute; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.hud.tl { top: 14px; left: 14px; } .hud.tr { top: 14px; right: 14px; } .hud.bl { bottom: 12px; left: 14px; }
+.pill { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: #e6efe9;
+  background: rgba(8,12,11,.62); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.1); }
+.rec { display: inline-flex; align-items: center; gap: 7px; }
+.rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+.playing .rec i { background: var(--red); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.legend-v { display: flex; gap: 12px; font-size: 11.5px; color: #c9d6cf; }
+.legend-v span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-v b { display: inline-block; width: 16px; height: 0; border-top: 2px solid #fff; }
+.legend-v b.d { border-top-style: dashed; opacity: .7; }
+
+/* boxes on the frame (SVG, frame pixel units) */
+.bx { transition: opacity .25s; }
+.bx .corner { fill: none; stroke-width: 4; stroke-linecap: round; }
+.bx .fill { stroke: none; }
+.bx .tagbg { rx: 12; }
+.bx text { font: 700 31px var(--display); }
+.bx.interp .corner { stroke-dasharray: 8 9; opacity: .75; }
+.bx.ghost { opacity: .7; }
+.dim .bx:not(.hl) { opacity: .18; }
+.dropped rect { fill: none; stroke: rgba(220,220,220,.45); stroke-width: 2; stroke-dasharray: 6 6; }
+.dropped text { fill: rgba(220,220,220,.75); font: 500 18px var(--sans); }
+.foot-ring { fill: none; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: footping 1.6s ease-out infinite; }
+@keyframes footping { from { transform: scale(.6); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+
+/* -------- map -------- */
+#map { position: absolute; inset: 0; background: #0b1210; }
+.leaflet-container { font-family: var(--sans); }
+.dusk .leaflet-tile-pane { filter: brightness(.62) saturate(.85) contrast(1.08); }
+.leaflet-control-attribution { background: rgba(8,12,11,.7) !important; color: #8fa59a !important; font-size: 10px; border-radius: 8px 0 0 0; }
+.leaflet-control-attribution a { color: #b9cbc1 !important; }
+.leaflet-control-zoom { border: none !important; box-shadow: 0 8px 20px rgba(0,0,0,.4) !important; }
+.leaflet-control-zoom a { background: rgba(14,22,19,.85) !important; color: #e8efe9 !important; border-color: rgba(255,255,255,.08) !important; backdrop-filter: blur(8px); }
+.leaflet-tooltip { background: rgba(10,16,14,.92); color: #eaf2ec; border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
+  padding: 6px 10px; box-shadow: 0 10px 24px rgba(0,0,0,.45); font-size: 12.5px; }
+.leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { display: none; }
+.mapbar { position: absolute; z-index: 500; display: flex; gap: 6px; }
+.mapbar.tl { top: 12px; left: 12px; } .mapbar.tr { top: 12px; right: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+.mapbar.bl { bottom: 12px; left: 12px; }
+.seg { display: flex; padding: 3px; border-radius: 12px; background: rgba(10,16,14,.78); backdrop-filter: blur(10px); border: 1px solid var(--line2); }
+.seg button { border: 0; background: none; padding: 5px 10px; border-radius: 9px; font-size: 12px; color: var(--muted); cursor: pointer; transition: .2s; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: rgba(255,255,255,.1); color: var(--text); }
+.tog { border: 1px solid var(--line2); background: rgba(10,16,14,.78); backdrop-filter: blur(10px); padding: 6px 10px;
+  border-radius: 10px; font-size: 12px; color: var(--muted); cursor: pointer; display: inline-flex; gap: 7px; align-items: center; transition: .2s; }
+.tog i { width: 8px; height: 8px; border-radius: 3px; background: var(--dim); transition: .2s; }
+.tog.on { color: var(--text); } .tog.on i { background: var(--c, var(--amber)); box-shadow: 0 0 8px var(--c, var(--amber)); }
+.iconbtn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--line2); background: rgba(10,16,14,.78); backdrop-filter: blur(10px); color: var(--text); }
+.iconbtn svg { width: 16px; height: 16px; }
+.maplegend { padding: 8px 10px; border-radius: 12px; background: rgba(10,16,14,.78); backdrop-filter: blur(10px);
+  border: 1px solid var(--line2); font-size: 11.5px; color: #c9d6cf; display: flex; gap: 10px; align-items: center; }
+.maplegend span { display: inline-flex; gap: 6px; align-items: center; }
+.maplegend b { width: 12px; height: 12px; border-radius: 4px; background: var(--amber); }
+.standin { position: absolute; z-index: 500; bottom: 12px; right: 52px; padding: 5px 10px; border-radius: 9px; font-size: 11px;
+  font-weight: 600; letter-spacing: .08em; color: #ffd79a; background: rgba(40,28,8,.8); border: 1px solid rgba(255,181,71,.45); }
+.nogeo { position: absolute; inset: 0; z-index: 600; display: grid; place-items: center; text-align: center; color: var(--muted);
+  background: rgba(11,18,16,.55); backdrop-filter: blur(2px); padding: 30px; }
+/* map markers */
+.dm { position: relative; width: 18px; height: 18px; transition: opacity .25s; }
+.dm .core { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 2.5px solid #fff; box-shadow: 0 0 14px var(--c), 0 2px 6px rgba(0,0,0,.5); }
+.dm .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--c); animation: mping 1.8s cubic-bezier(0,0,.2,1) infinite; }
+.dm .arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; }
+.dm .arrow::before { content: ""; position: absolute; left: -6px; top: -27px; border: 6px solid transparent; border-bottom: 11px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.dm .tag { transition: opacity .2s; position: absolute; left: 22px; top: -3px; padding: 2px 7px; border-radius: 7px; font: 600 11px var(--display);
+  color: #0b1210; background: var(--c); white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+.dm.ghost .core { background: transparent; box-shadow: none; border-color: var(--c); border-style: dashed; }
+.dm.ghost .ring, .dm.ghost .arrow { display: none; }
+.dimmap .dm:not(.hl) { opacity: .2; }
+@keyframes mping { from { transform: scale(1); opacity: .85; } to { transform: scale(3.4); opacity: 0; } }
+.cam { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); border: 2.5px solid #fff; animation: halo 2.6s ease-out infinite; }
+.cam svg { width: 17px; height: 17px; }
+@keyframes halo { from { box-shadow: 0 0 0 0 rgba(255,181,71,.6), 0 4px 14px rgba(0,0,0,.5); } to { box-shadow: 0 0 0 20px rgba(255,181,71,0), 0 4px 14px rgba(0,0,0,.5); } }
+.rlab { font: 600 11px var(--display); color: #ffe2b0; text-shadow: 0 1px 3px #000, 0 0 8px #000; white-space: nowrap; transform: translate(-50%, -50%); }
+.vs-edge { stroke-dasharray: 7 9; animation: march 2.6s linear infinite; }
+.alert-line { stroke-dasharray: 6 7; animation: march .6s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -32; } }
+
+/* -------- timeline -------- */
+.timeline { margin-top: 14px; padding: 14px 16px 10px; }
+.controls { display: flex; align-items: center; gap: 10px; }
+.play { width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: #10130f;
+  background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 8px 24px -6px rgba(255,122,89,.7);
+  transition: transform .15s; flex: none; }
+.play:hover { transform: scale(1.06); } .play:active { transform: scale(.96); }
+.play svg { width: 20px; height: 20px; }
+.ghostbtn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--line2); background: rgba(255,255,255,.03); transition: .2s; flex: none; }
+.ghostbtn:hover { background: rgba(255,255,255,.08); }
+.ghostbtn svg { width: 15px; height: 15px; }
+.clock { margin-left: 6px; font: 600 20px var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.clock small { color: var(--muted); font-size: 14px; font-weight: 500; }
+.spacer { flex: 1; }
+.hint { color: var(--dim); font-size: 12px; margin-right: 6px; }
+.hint kbd { font: 600 11px var(--sans); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line2); color: var(--muted); }
+#lanes { display: block; width: 100%; margin-top: 10px; cursor: pointer; touch-action: none; user-select: none; }
+#lanes text { font: 500 11px var(--sans); fill: var(--muted); }
+#lanes .lab { font: 600 11.5px var(--display); }
+
+/* -------- bottom -------- */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.stat { padding: 14px 16px; }
+.stat .k { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12.5px; }
+.stat .k svg { width: 16px; height: 16px; color: var(--c); }
+.stat .v { font: 700 30px/1.15 var(--display); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: 16px; color: var(--muted); font-weight: 600; margin-left: 3px; }
+.stat .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; min-height: 18px; }
+.stat::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--c), transparent 70%); opacity: .9; }
+.stat.hot { border-color: rgba(255,77,94,.6); animation: glow 1.5s ease-in-out infinite; }
+.stat.hot .v { color: #ff8e99; }
+.deerrow { display: flex; gap: 12px; margin-top: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #2a3a34 transparent; }
+.deer { flex: 0 0 244px; padding: 13px 14px 12px; cursor: default; transition: opacity .3s, transform .2s, border-color .2s; }
+.deer::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
+.deer:hover, .deer.hl { transform: translateY(-2px); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.deer.off { opacity: .45; cursor: pointer; }
+.deer.off:hover { opacity: .8; }
+.deer .when { display: block; font: 500 13px/1.35 var(--sans); color: var(--muted); padding: 4px 0 1px; }
+.deer .when small { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+.deer .when b { color: var(--text); font-weight: 600; }
+.deer .h { display: flex; align-items: center; justify-content: space-between; }
+.deer .name { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--display); }
+.deer .name i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); }
+.badge.live { color: var(--mint); border-color: rgba(62,230,176,.4); background: rgba(62,230,176,.08); }
+.deer .big { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
+.deer .big .num { font-size: 26px; font-weight: 700; }
+.band { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; color: #0b1210; }
+.grid2 { display: grid; grid-template-columns: .85fr 1.15fr; gap: 6px 10px; font-size: 12px; }
+.grid2 .l { color: var(--dim); font-size: 11px; }
+.grid2 .r { color: #d7e4dc; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.compass { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line2); position: relative; flex: none; }
+.compass::after { content: ""; position: absolute; left: 50%; top: 2px; width: 2px; height: 6px; margin-left: -1px; border-radius: 2px;
+  background: var(--c); transform-origin: 1px 6px; transform: rotate(var(--h, 0deg)); transition: transform .4s; }
+.roadline.alert .r { color: #ff98a2; }
+.empty { color: var(--muted); padding: 18px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div>
+      <div class="eyebrow" id="where"></div>
+      <h1 class="title">Where exactly is that <em>deer?</em></h1>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="alert" id="alert"><span class="dot"></span><div id="alertText"></div></div>
+  <div class="alert deter" id="deter"><span class="dot"></span><div id="deterText"></div></div>
+
+  <div class="stage">
+    <div class="card video" id="video">
+      <div class="vbox" id="vbox">
+        <img id="imgA" alt=""><img id="imgB" alt="" style="opacity:0">
+        <svg id="overlay" preserveAspectRatio="none"></svg>
+        <div class="vignette"></div>
+      </div>
+      <div class="hud tl"><span class="pill rec"><i></i><span id="recText">PAUSED</span></span></div>
+      <div class="hud tr"><span class="pill callpill" id="callPill">🔊 ALARM CALL</span><span class="pill num" id="frameText"></span></div>
+      <div class="hud bl"><span class="pill legend-v"><span><b></b>edge-model box</span><span><b class="d"></b>between boxes</span></span></div>
+    </div>
+    <div class="card">
+      <div id="map"></div>
+      <div class="mapbar tl"><div class="seg" id="basemap"></div></div>
+      <div class="mapbar tr" id="layers"></div>
+      <div class="mapbar bl"><div class="maplegend" id="legend"></div><button class="iconbtn" id="recenter" title="Fit the view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+      <div class="standin" id="standin" style="display:none">STAND-IN GEOMETRY</div>
+    </div>
+  </div>
+
+  <div class="card timeline">
+    <div class="controls">
+      <button class="play" id="play" title="Play / pause (space)"></button>
+      <button class="ghostbtn" id="prev" title="Previous frame (←)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 6 9 12l6 6z"/></svg></button>
+      <button class="ghostbtn" id="next" title="Next frame (→)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m9 6 6 6-6 6z"/></svg></button>
+      <div class="clock" id="clock"></div>
+      <div class="spacer"></div>
+      <span class="hint"><kbd>space</kbd> play · <kbd>←</kbd><kbd>→</kbd> step</span>
+      <button class="ghostbtn wide" id="alarmBtn" title="Sound of the simulated deterrent (a deer alarm bark)">🔊 Alarm sound</button>
+      <div class="seg" id="speed"></div>
+    </div>
+    <svg id="lanes"></svg>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="deerrow" id="deerrow"></div>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const N = D.n, GAP = D.gap, CADENCE = 4, $ = s => document.getElementById(s);   // the edge model boxes every ~4th frame
+const S = { t: 0, playing: false, speed: 1, hover: null, f: -1, base: 'dusk',
+            layers: { view: true, unc: true, roads: true, trails: true } };
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  deer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 3v3l3 2M17 3v3l-3 2M9 8h6l1 4-4 9-4-9z"/></svg>',
+  ruler: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg>',
+  wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>',
+  road: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3 4 21M16 3l4 18M12 4v3m0 4v3m0 4v3"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  compass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
+};
+const COMPASS = ['N','NE','E','SE','S','SW','W','NW'];
+const fmt = (v, nd = 1) => v == null || !isFinite(v) ? '–' : v.toFixed(nd);
+const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+const BANDS = [[10, '<10 m', '#3ee6b0'], [25, '10–25 m', '#b6e86a'], [50, '25–50 m', '#ffb547'], [1e9, '>50 m', '#ff7a59']];
+const bandOf = d => d == null ? null : BANDS.find(b => d < b[0]);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------------- header ---------------- */
+const tl = D.time_local || '';
+$('where').textContent = `Sättra Gård · ${D.site} camera · ${D.camera.slice(-6)}`;
+const chip = (icon, text, cls = '') => `<span class="chip ${cls}">${ICON[icon] || ''}${text}</span>`;
+$('chips').innerHTML =
+  (D.geometry === 'stand-in' ? '<span class="chip warn"><i></i>Stand-in geometry · not final</span>' : '') +
+  (D.geometry === 'none' ? '<span class="chip warn"><i></i>Waiting for geometry</span>' : '') +
+  chip('clock', `${tl.slice(0, 10)} · ${tl.slice(11, 16)}`) +
+  chip(D.night ? 'moon' : 'sun', D.night ? 'Night' : 'Day') +
+  chip('compass', `Facing ${D.heading}°`) +
+  chip('deer', `${D.tracks.length} deer track${D.tracks.length === 1 ? '' : 's'}`);
+
+/* ---------------- frames ---------------- */
+const imgs = [$('imgA'), $('imgB')]; let front = 0;
+D.frames.forEach(src => { const im = new Image(); im.src = src; });   // decode early
+function showFrame(f) {
+  const src = D.frames[Math.min(f, D.frames.length - 1)];
+  if (!src) return;
+  const back = imgs[1 - front];
+  back.onload = () => { back.style.opacity = 1; imgs[front].style.opacity = 0; front = 1 - front; };
+  back.src = src;
+}
+function fitVideo() {
+  const card = $('video'), r = card.getBoundingClientRect(), ar = D.W / D.H;
+  let w = r.width, h = w / ar;
+  if (h > r.height) { h = r.height; w = h * ar; }
+  Object.assign($('vbox').style, { width: w + 'px', height: h + 'px' });
+}
+new ResizeObserver(fitVideo).observe($('video'));
+$('overlay').setAttribute('viewBox', `0 0 ${D.W} ${D.H}`);
+
+/* ---------------- track helpers ---------------- */
+const T = D.tracks.map(tr => ({ ...tr, geo: tr.rows.filter(r => r.lat != null), boxed: tr.rows.filter(r => r.box) }));
+function latest(rows, f) {                    // latest row at or before frame f, within the gap
+  let r = null;
+  for (const q of rows) { if (q.f > f) break; r = q; }
+  return r && f - r.f <= GAP ? r : null;
+}
+function around(rows, tf) {                   // rows just before/after time tf
+  let i = -1;
+  for (let k = 0; k < rows.length; k++) { if (rows[k].f <= tf) i = k; else break; }
+  return [rows[i], rows[i + 1]];
+}
+function posAt(tr, tf) {                      // smooth map position at continuous time tf (frames)
+  const [a, b] = around(tr.geo, tf);
+  if (!a || tf - a.f > GAP) return null;
+  if (b && b.f - a.f <= GAP) { const k = (tf - a.f) / (b.f - a.f); return [a.lat + (b.lat - a.lat) * k, a.lon + (b.lon - a.lon) * k]; }
+  return [a.lat, a.lon];
+}
+function boxAt(tr, f) {                       // box at frame f: real, between two boxes, or last seen
+  const real = tr.rows.find(r => r.f === f && r.box);
+  if (real) return { b: real.box, kind: 'real', row: real };
+  const [a, b] = around(tr.boxed, f);
+  if (!a || f - a.f > GAP) return null;
+  if (b && b.f - a.f <= GAP) { const k = (f - a.f) / (b.f - a.f); return { b: a.box.map((v, j) => v + (b.box[j] - v) * k), kind: 'interp', row: a }; }
+  return { b: a.box, kind: 'ghost', row: a, ago: (f - a.f) / D.fps };
+}
+
+/* ---------------- overlay on the frame ---------------- */
+function corners(x1, y1, x2, y2) {
+  const L = Math.max(10, Math.min(28, (x2 - x1) * .32, (y2 - y1) * .32));
+  return `M${x1},${y1 + L}V${y1}H${x1 + L}M${x2 - L},${y1}H${x2}V${y1 + L}M${x2},${y2 - L}V${y2}H${x2 - L}M${x1 + L},${y2}H${x1}V${y2 - L}`;
+}
+function drawOverlay(f) {
+  let s = '';
+  for (const d of D.dropped[f] || []) {
+    const [x1, y1, x2, y2] = d.b;
+    s += `<g class="dropped"><rect x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="6"/><text x="${x1}" y="${y1 - 8}">dropped · ${esc(d.why)}</text></g>`;
+  }
+  for (const b of D.loose[f] || []) {
+    const [x1, y1, x2, y2] = b;
+    s += `<g class="bx"><path class="corner" stroke="#cfd8d3" d="${corners(x1, y1, x2, y2)}"/></g>`;
+  }
+  const tags = [];
+  for (const tr of T) {
+    const bx = boxAt(tr, f); if (!bx) continue;
+    const [x1, y1, x2, y2] = bx.b, c = tr.color, cx = (x1 + x2) / 2;
+    const trail = tr.rows.filter(r => r.f <= f && f - r.f <= 20).map(r => `${r.fu},${r.fv}`).join(' ');
+    const row = latest(tr.rows, f);
+    let label = `${tr.label}`;
+    if (bx.kind === 'ghost') label += ` · ${bx.ago.toFixed(1)} s ago`;
+    else if (row && row.d != null) label += ` · ${row.d.toFixed(1)} m`;
+    let ty = y1 - 14;
+    const tw = label.length * 17.5 + 28;
+    let tx = Math.min(Math.max(cx - tw / 2, 4), D.W - tw - 4);
+    while (tags.some(t => tx < t[0] + t[2] && t[0] < tx + tw && Math.abs(ty - t[1]) < 46)) ty -= 48;
+    tags.push([tx, ty, tw]);
+    s += `<g class="bx ${bx.kind}${S.hover === tr.id ? ' hl' : ''}" data-id="${tr.id}">
+      ${trail ? `<polyline points="${trail}" fill="none" stroke="${c}" stroke-width="3" stroke-opacity=".45" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${bx.kind === 'ghost' ? `<circle cx="${cx}" cy="${y2}" r="14" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="6 6"/>`
+        : `<rect class="fill" x="${x1}" y="${y1}" width="${x2 - x1}" height="${y2 - y1}" rx="6" fill="${c}" fill-opacity=".10"/>
+           <path class="corner" stroke="${c}" d="${corners(x1, y1, x2, y2)}"/>
+           <circle cx="${cx}" cy="${y2}" r="6" fill="#fff" stroke="${c}" stroke-width="3"/>
+           ${bx.kind === 'real' ? `<circle class="foot-ring" cx="${cx}" cy="${y2}" r="8" stroke="${c}"/>` : ''}`}
+      <line x1="${cx}" y1="${y1 - 4}" x2="${cx}" y2="${ty + 8}" stroke="${c}" stroke-opacity=".7" stroke-width="2.5"/>
+      <rect class="tagbg" x="${tx}" y="${ty - 36}" width="${tw}" height="44" fill="${c}"/>
+      <text x="${tx + 14}" y="${ty - 3}" fill="#0b1210">${esc(label)}</text></g>`;
+  }
+  $('overlay').innerHTML = s;
+  $('video').classList.toggle('dim', !!S.hover);
+}
+
+/* ---------------- map ---------------- */
+const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 21, zoomSnap: .25, preferCanvas: false });
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+const BASES = {
+  dusk: ['Dusk', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Esri World Imagery', 18],
+  aerial: ['Aerial', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Esri World Imagery', 18],
+  streets: ['Streets', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', '© OpenStreetMap contributors', 19],
+};
+let baseLayer = null;
+function setBase(k) {
+  S.base = k; const [, url, attr, nz] = BASES[k];
+  if (baseLayer) map.removeLayer(baseLayer);
+  baseLayer = L.tileLayer(url, { attribution: attr, maxZoom: 21, maxNativeZoom: nz }).addTo(map);
+  $('map').classList.toggle('dusk', k === 'dusk');
+  $('basemap').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+}
+$('basemap').innerHTML = Object.entries(BASES).map(([k, v]) => `<button data-k="${k}">${v[0]}</button>`).join('');
+$('basemap').onclick = e => { const k = e.target.dataset.k; if (k) setBase(k); };
+
+const G = { view: L.layerGroup(), roads: L.layerGroup(), unc: L.layerGroup(), trails: L.layerGroup(), alert: L.layerGroup(), deer: L.layerGroup() };
+// viewshed: far (light) under near (dark), moving outer edge, range labels
+const VS = Object.keys(D.viewshed).map(Number).sort((a, b) => b - a);
+VS.forEach((r, k) => {
+  const outer = k === 0;
+  L.polygon(D.viewshed[r], { color: '#ffb547', weight: outer ? 2 : .7, opacity: outer ? .95 : .5, fillColor: '#ffb547',
+    fillOpacity: [.08, .14, .22][k] ?? .2, className: outer ? 'vs-edge' : '', interactive: true })
+    .bindTooltip(`Watched ground within ${r} m`, { sticky: true }).addTo(G.view);
+});
+D.range_labels.forEach(l => L.marker(l.ll, { interactive: false, icon: L.divIcon({ className: '', html: `<div class="rlab">${l.r} m</div>`, iconSize: [0, 0] }) }).addTo(G.view));
+D.roads.forEach(r => {
+  L.polyline(r.ll, { color: '#0b1210', weight: 7, opacity: .55 }).addTo(G.roads);
+  L.polyline(r.ll, { color: '#f4efe6', weight: 3, opacity: .85 }).bindTooltip(esc(r.name), { sticky: true }).addTo(G.roads);
+});
+const camMarker = L.marker([D.cam.lat, D.cam.lon], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="cam">${ICON.cam}</div>`, iconSize: [36, 36], iconAnchor: [18, 18] }) })
+  .bindTooltip(`Camera ${esc(D.camera)} · facing ${D.heading}°${D.cam.fitted ? ' · fitted position' : ''}`);
+if (D.cam.fitted && D.cam.rec[0] != null)
+  L.circleMarker(D.cam.rec, { radius: 5, color: '#fff', weight: 2, fill: false }).bindTooltip('Recorded camera position').addTo(map);
+Object.values(G).forEach(g => g.addTo(map));
+camMarker.addTo(map);
+
+const DM = {}, TRAIL = {};
+T.forEach(tr => {
+  DM[tr.id] = L.marker([0, 0], { icon: L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9],
+    html: `<div class="dm" style="--c:${tr.color}"><span class="ring"></span><span class="arrow"></span><span class="core"></span><span class="tag">${esc(tr.label)}</span></div>` }) })
+    .bindTooltip('', { direction: 'top', offset: [0, -12] });
+  DM[tr.id].on('mouseover', () => setHover(tr.id)).on('mouseout', () => setHover(null));
+  TRAIL[tr.id] = [L.polyline([], { color: '#000', weight: 7, opacity: .35, interactive: false }),
+                  L.polyline([], { color: tr.color, weight: 3.5, opacity: .95, interactive: false })];
+});
+
+let wide = false;
+function fitAll() {
+  const pts = [[D.cam.lat, D.cam.lon]];
+  if (VS.length) pts.push(...D.viewshed[VS[0]]);
+  T.forEach(tr => tr.geo.forEach(r => { if (r.d != null && r.d < (wide ? 300 : 60)) pts.push([r.lat, r.lon]); }));
+  wide = !wide;
+  if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 20 }); else map.setView(pts[0], 19);
+}
+$('recenter').onclick = fitAll;   // toggles: watched area <-> every deer
+
+const LAYERS = [['view', 'Viewshed', '#ffb547'], ['trails', 'Trails', '#6cc6ff'], ['unc', '90 % regions', '#b98cff'], ['roads', 'Roads', '#f4efe6']];
+$('layers').innerHTML = LAYERS.map(([k, n, c]) => `<button class="tog on" data-k="${k}" style="--c:${c}"><i></i>${n}</button>`).join('');
+$('layers').onclick = e => {
+  const b = e.target.closest('.tog'); if (!b) return;
+  const k = b.dataset.k; S.layers[k] = !S.layers[k]; b.classList.toggle('on', S.layers[k]);
+  const g = G[k]; S.layers[k] ? g.addTo(map) : map.removeLayer(g);
+  S.f = -1;
+};
+$('legend').innerHTML = VS.slice().reverse().map((r, k) => `<span><b style="opacity:${[.9, .6, .35][k] ?? .3}"></b>&lt; ${r} m</span>`).join('') || '<span>No viewshed yet</span>';
+if (D.geometry === 'stand-in') $('standin').style.display = '';
+if (D.geometry === 'none') $('map').insertAdjacentHTML('afterend', '<div class="nogeo">The map fills in when the geometry track\'s <b>&nbsp;geo.py&nbsp;</b> is in the project folder.</div>');
+
+function drawMapFrame(f) {                    // per whole frame: regions, alert lines, tooltips, ghost state
+  G.unc.clearLayers(); G.alert.clearLayers();
+  for (const tr of T) {
+    const r = latest(tr.geo, f), m = DM[tr.id];
+    if (!r) { G.deer.removeLayer(m); TRAIL[tr.id].forEach(p => G.trails.removeLayer(p)); continue; }
+    m.addTo(G.deer); TRAIL[tr.id].forEach(p => p.addTo(G.trails));
+    const el = m.getElement()?.firstElementChild;
+    if (el) {
+      el.classList.toggle('ghost', f - r.f > CADENCE);
+      el.classList.toggle('hl', S.hover === tr.id);
+      const arrow = el.querySelector('.arrow');
+      arrow.style.display = r.sp != null && r.sp > .05 && r.hd != null ? '' : 'none';
+      arrow.style.transform = `rotate(${r.hd || 0}deg)`;
+    }
+    m.setTooltipContent(`<b>Deer ${esc(tr.label)}</b> · ${fmt(r.d)} m from camera<br>${fmt(r.sp, 2)} m/s` +
+      (r.hd != null ? ` heading ${COMPASS[Math.round(r.hd / 45) % 8]}` : '') + (f - r.f > CADENCE ? `<br><span style="color:#8fa59a">last seen ${((f - r.f) / D.fps).toFixed(1)} s ago</span>` : ''));
+    if (r.reg) L.polygon(r.reg.ring, { color: tr.color, weight: 1.5, dashArray: '4 4', fillColor: tr.color, fillOpacity: .18, interactive: false }).addTo(G.unc);
+    if (deters(r) && !r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ffb547', weight: 3, className: 'alert-line', interactive: false }).addTo(G.alert);
+    if (r.road && r.road.alert) L.polyline([[r.lat, r.lon], r.road.ll], { color: '#ff4d5e', weight: 3.5, className: 'alert-line', interactive: false }).addTo(G.alert);
+  }
+  $('map').classList.toggle('dimmap', !!S.hover);
+}
+function moveMap(tf) {                        // every animation frame: glide dots, grow trails, declutter tags
+  const placed = [];
+  const order = T.map(tr => ({ tr, p: posAt(tr, tf) })).filter(o => o.p)
+    .sort((a, b) => (a.tr.id === S.hover ? -1 : b.tr.id === S.hover ? 1 : 0) || (latest(a.tr.geo, Math.floor(tf))?.d ?? 1e9) - (latest(b.tr.geo, Math.floor(tf))?.d ?? 1e9));
+  for (const { tr, p } of order) {
+    DM[tr.id].setLatLng(p);
+    const pts = tr.geo.filter(r => r.f <= tf).map(r => [r.lat, r.lon]); pts.push(p);
+    TRAIL[tr.id].forEach(pl => pl.setLatLngs(pts));
+    const el = DM[tr.id].getElement(), tag = el && el.querySelector('.tag');
+    if (!tag) continue;
+    const q = map.latLngToContainerPoint(p), box = [q.x + 13, q.y - 12, q.x + 13 + tr.label.length * 7 + 16, q.y + 8];
+    const hit = placed.some(b => box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3]) ||
+                Object.values(DM).some(m => m !== DM[tr.id] && G.deer.hasLayer(m) && (() => { const o = map.latLngToContainerPoint(m.getLatLng());
+                  return o.x > box[0] - 9 && o.x < box[2] + 9 && o.y > box[1] - 9 && o.y < box[3] + 9; })());
+    tag.style.opacity = hit ? 0 : 1;
+    if (!hit) placed.push(box);
+  }
+}
+
+/* ---------------- timeline ---------------- */
+const LANE = 22, PADL = 52, PADR = 14, TOP = 22;
+function laneGeom() { const w = $('lanes').clientWidth || 800; return { w, x: f => PADL + (f / Math.max(N - 1, 1)) * (w - PADL - PADR) }; }
+function drawLanes() {
+  const { w, x } = laneGeom(), rows = Math.max(T.length, 1), h = TOP + rows * LANE + 8;
+  const svg = $('lanes'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('height', h);
+  let s = '';
+  for (let sec = 0; sec <= (N - 1) / D.fps + 1e-6; sec += 5) {
+    const X = x(sec * D.fps);
+    s += `<line x1="${X}" x2="${X}" y1="${TOP - 4}" y2="${h}" stroke="rgba(255,255,255,.05)"/><text x="${X}" y="12" text-anchor="middle">${sec}s</text>`;
+  }
+  if (!T.length) s += `<text x="${PADL}" y="${TOP + 15}">No deer tracks in this clip</text>`;
+  T.forEach((tr, k) => {
+    const y = TOP + k * LANE + LANE / 2, f0 = tr.rows[0].f, f1 = tr.rows[tr.rows.length - 1].f;
+    s += `<text class="lab" x="8" y="${y + 4}" fill="${tr.color}">${esc(tr.label)}</text>
+      <rect x="${x(f0) - 5}" y="${y - 7}" width="${x(f1) - x(f0) + 10}" height="14" rx="7" fill="${tr.color}" fill-opacity=".16" stroke="${tr.color}" stroke-opacity=".35"/>`;
+    tr.rows.forEach(r => { if (r.box) s += `<circle cx="${x(r.f)}" cy="${y}" r="3.2" fill="${tr.color}"/>`; });
+    tr.rows.forEach(r => { if (deters(r)) s += `<path d="M${x(r.f) - 5},${y - 8} h10 l-5,-7 z" fill="#ffb547"/>`; });
+    tr.rows.forEach(r => { if (r.road && r.road.alert) s += `<circle cx="${x(r.f)}" cy="${y}" r="6" fill="none" stroke="#ff4d5e" stroke-width="2"/>`; });
+  });
+  s += `<g id="head"><line y1="${TOP - 6}" y2="${h}" stroke="#fff" stroke-width="2"/><circle cy="${TOP - 8}" r="6" fill="#fff"/>
+        <circle cy="${TOP - 8}" r="11" fill="rgba(255,255,255,.18)"/></g>`;
+  svg.innerHTML = s; moveHead();
+}
+function moveHead() { const { x } = laneGeom(), X = x(S.t); const h = $('head'); if (h) h.setAttribute('transform', `translate(${X},0)`); }
+new ResizeObserver(drawLanes).observe($('lanes'));
+let drag = false;
+function scrub(e) { const { x } = laneGeom(), r = $('lanes').getBoundingClientRect(), w = r.width;
+  const f = (e.clientX - r.left - PADL) / (w - PADL - PADR) * (N - 1); S.t = Math.max(0, Math.min(N - 1, f)); }
+$('lanes').addEventListener('pointerdown', e => { drag = true; setPlaying(false); $('lanes').setPointerCapture(e.pointerId); scrub(e); });
+$('lanes').addEventListener('pointermove', e => drag && scrub(e));
+$('lanes').addEventListener('pointerup', () => { drag = false; S.t = Math.round(S.t); });
+
+/* ---------------- controls ---------------- */
+function setPlaying(p) { S.playing = p; $('play').innerHTML = p ? ICON.pause : ICON.play; document.body.classList.toggle('playing', p);
+  $('recText').textContent = p ? 'PLAYING' : 'PAUSED'; if (p && S.t >= N - 1) S.t = 0; }
+$('play').onclick = () => setPlaying(!S.playing);
+const step = d => { setPlaying(false); S.t = Math.max(0, Math.min(N - 1, Math.round(S.t) + d)); };
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('speed').innerHTML = [.5, 1, 2, 4].map(v => `<button data-v="${v}" class="${v === 1 ? 'on' : ''}">${v}×</button>`).join('');
+$('speed').onclick = e => { const v = +e.target.dataset.v; if (!v) return; S.speed = v;
+  $('speed').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === v)); };
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+  if (e.code === 'ArrowLeft') step(-1); if (e.code === 'ArrowRight') step(1);
+});
+
+/* ---------------- stats + deer cards ---------------- */
+$('stats').innerHTML = [
+  ['inview', 'Deer in view', 'deer', '#3ee6b0'], ['near', 'Nearest deer', 'ruler', '#ffb547'],
+  ['fast', 'Fastest deer', 'wind', '#6cc6ff'], ['alerts', 'Road alerts', 'road', '#ff4d5e'],
+].map(([id, k, ic, c]) => `<div class="card stat" id="st-${id}" style="--c:${c}"><div class="k">${k}${ICON[ic]}</div><div class="v" id="v-${id}">–</div><div class="s" id="s-${id}"></div></div>`).join('');
+const shown = {};
+function tween(id, to, nd, unit) {
+  const el = $('v-' + id);
+  if (to == null || !isFinite(to)) { el.innerHTML = '–'; shown[id] = null; return; }
+  const from = shown[id] ?? to, t0 = performance.now(); shown[id] = to;
+  (function go(now) { const k = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+    el.innerHTML = v.toFixed(nd) + (unit ? `<small>${unit}</small>` : ''); if (k < 1) requestAnimationFrame(go); })(t0);
+}
+$('deerrow').innerHTML = T.length ? T.map(tr => `
+  <div class="card deer" data-id="${tr.id}" style="--c:${tr.color}">
+    <div class="h"><span class="name"><i></i>Deer ${esc(tr.label)}</span><span class="badge" data-k="badge"></span></div>
+    <div class="big"><span class="num" data-k="d">–</span><span class="band" data-k="band"></span></div>
+    <div class="grid2">
+      <div><div class="l">Speed</div><div class="r"><span data-k="sp">–</span></div></div>
+      <div><div class="l">Heading</div><div class="r"><span class="compass" data-k="cmp"></span><span data-k="hd">–</span></div></div>
+      <div><div class="l">90 % range</div><div class="r" data-k="rg">–</div></div>
+      <div class="roadline" data-k="roadbox"><div class="l">Road · towards it</div><div class="r" data-k="road">–</div></div>
+    </div>
+  </div>`).join('') : '<div class="card empty">No deer tracked in this clip.</div>';
+const CARD = {};
+document.querySelectorAll('.deer').forEach(el => {
+  CARD[el.dataset.id] = { el, q: k => el.querySelector(`[data-k="${k}"]`) };
+  el.addEventListener('mouseenter', () => setHover(el.dataset.id));
+  el.addEventListener('mouseleave', () => setHover(null));
+  el.addEventListener('click', () => {           // a greyed-out deer: jump to when it is on screen
+    if (!el.classList.contains('off')) return;
+    const tr = T.find(t => t.id === el.dataset.id), f = Math.round(S.t);
+    setPlaying(false); S.t = f < tr.rows[0].f ? tr.rows[0].f : tr.rows[tr.rows.length - 1].f;
+  });
+});
+function setHover(id) { S.hover = id; Object.entries(CARD).forEach(([k, c]) => c.el.classList.toggle('hl', k === id)); S.f = -1; }
+
+function drawPanels(f) {
+  const act = [];
+  for (const tr of T) {
+    const r = latest(tr.rows, f), c = CARD[tr.id]; if (!c) continue;
+    c.el.classList.toggle('off', !r);
+    if (!r) {                                    // not on screen at this moment: say when it is
+      const before = f < tr.rows[0].f, at = before ? tr.rows[0].f : tr.rows[tr.rows.length - 1].f;
+      c.q('badge').textContent = before ? 'not yet' : 'left'; c.q('badge').className = 'badge';
+      c.q('d').innerHTML = `<span class="when">${before ? 'Walks in at' : 'Last seen at'} <b>${mmss(at / D.fps)}</b><small>Click to jump there</small></span>`;
+      c.q('band').textContent = ''; c.q('band').style.background = 'transparent';
+      ['sp', 'hd', 'rg', 'road'].forEach(k => c.q(k).textContent = '–');
+      continue;
+    }
+    act.push({ tr, r, now: f - r.f <= CADENCE, boxed: r.f === f });
+    const b = bandOf(r.d);
+    const live = f - r.f <= CADENCE;
+    c.q('badge').textContent = live ? (r.st ? 'standing still' : 'in view') : `seen ${((f - r.f) / D.fps).toFixed(1)} s ago`;
+    c.q('badge').className = 'badge' + (live ? ' live' : '');
+    c.q('d').innerHTML = r.d == null ? '–' : `${r.d.toFixed(1)}<small style="font-size:14px;color:var(--muted)"> m</small>`;
+    c.q('band').textContent = b ? b[1] : ''; c.q('band').style.background = b ? b[2] : 'transparent';
+    c.q('sp').textContent = r.sp == null ? '–' : `${r.sp.toFixed(2)} m/s`;
+    c.q('hd').textContent = r.hd == null ? '–' : `${Math.round(r.hd)}° ${COMPASS[Math.round(r.hd / 45) % 8]}`;
+    c.q('cmp').style.setProperty('--h', (r.hd || 0) + 'deg');
+    c.q('rg').textContent = r.reg && r.reg.lo != null ? `${r.reg.lo}–${r.reg.hi} m` : '–';
+    c.q('road').textContent = r.road ? `${fmt(r.road.d, 0)} m · ${r.road.c == null ? '–' : (r.road.c >= 0 ? '' : '−') + Math.abs(r.road.c).toFixed(2) + ' m/s'}` : '–';
+    c.q('roadbox').classList.toggle('alert', !!(r.road && r.road.alert));
+    const sc = live && deters(r); c.el.classList.toggle('scaring', sc);
+    if (sc) { c.q('badge').textContent = '🔊 scaring off'; c.q('badge').className = 'badge scare'; }
+  }
+  for (const tr of T) if (!latest(tr.rows, f) && CARD[tr.id]) CARD[tr.id].el.classList.remove('scaring');
+  const inView = act.filter(a => a.now).length;
+  tween('inview', inView, 0); $('s-inview').textContent = `${act.filter(a => a.boxed).length} boxed in this frame · ${T.length} in the clip`;
+  const withD = act.filter(a => a.r.d != null).sort((a, b) => a.r.d - b.r.d);
+  tween('near', withD[0]?.r.d, 1, 'm'); $('s-near').textContent = withD[0] ? `Deer ${withD[0].tr.label} · ${bandOf(withD[0].r.d)[1]}` : D.geometry === 'none' ? 'needs geometry' : 'no ground position for this box';
+  const mv = act.filter(a => a.r.sp != null).sort((a, b) => b.r.sp - a.r.sp);
+  tween('fast', mv[0]?.r.sp, 2, 'm/s'); $('s-fast').textContent = mv[0] ? `Deer ${mv[0].tr.label}` + (mv[0].r.hd != null ? ` · heading ${COMPASS[Math.round(mv[0].r.hd / 45) % 8]}` : '') : '–';
+  const al = act.filter(a => a.r.road && a.r.road.alert);
+  tween('alerts', D.roads.length ? al.length : null, 0);
+  $('s-alerts').textContent = D.roads.length ? `within ${D.alert_m} m and approaching · 🔊 ${CALLS} alarm call${CALLS === 1 ? '' : 's'}` : 'no road file';
+  const dz = act.filter(a => a.now && deters(a.r)).sort((a, b) => a.r.road.d - b.r.road.d);
+  $('deter').classList.toggle('on', dz.length > 0);
+  if (dz.length) { const a = dz[0]; $('deterText').innerHTML = `<b>Deterrent</b> · Deer ${esc(a.tr.label)} is walking towards ${esc(a.r.road.name)}`
+    + ` (<b>${fmt(a.r.road.d, 0)} m</b> away, <b>${fmt(a.r.road.c, 2)} m/s</b> closer). The camera plays a deer alarm call to turn it back.`
+    + (dz.length > 1 ? ` <span style="color:#c9b48a">+${dz.length - 1} more</span>` : ''); }
+  $('st-alerts').classList.toggle('hot', al.length > 0);
+  $('alert').classList.toggle('on', al.length > 0);
+  if (al.length) { const a = al[0]; $('alertText').innerHTML = `<b>Road alert</b> · Deer ${esc(a.tr.label)} is <b>${fmt(a.r.road.d, 0)} m</b> from ${esc(a.r.road.name)}, approaching at <b>${fmt(a.r.road.c, 1)} m/s</b>.`; }
+}
+
+/* ---------------- deterrent: a deer alarm call when a deer walks towards a road ---------------- */
+// Simulated: it shows when a deterrent at the camera would sound. The deer in the clip did not hear it.
+const deters = r => !!(r && r.road && r.road.c != null && r.road.c >= D.deter_mps && r.road.d <= D.deter_m);
+let AC = null, CALLS = 0; const lastCall = {}; S.alarm = true;
+$('alarmBtn').onclick = () => { S.alarm = !S.alarm; $('alarmBtn').classList.toggle('off', !S.alarm); $('alarmBtn').textContent = S.alarm ? '🔊 Alarm sound' : '🔇 Alarm sound'; };
+function bark(t) {                             // one harsh, falling "bö!" like a roe deer's alarm bark (synthesised)
+  const o = AC.createOscillator(), sh = AC.createWaveShaper(), bp = AC.createBiquadFilter(), g = AC.createGain();
+  const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh(5 * (i / 128 - 1)); sh.curve = curve;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(260, t + .24);
+  bp.type = 'bandpass'; bp.frequency.value = 1000; bp.Q.value = 1.1;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .28);
+  o.connect(sh).connect(bp).connect(g).connect(AC.destination); o.start(t); o.stop(t + .32);
+  const n = AC.createBufferSource(), buf = AC.createBuffer(1, Math.floor(AC.sampleRate * .22), AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  const nf = AC.createBiquadFilter(), ng = AC.createGain(); nf.type = 'bandpass'; nf.frequency.value = 1700; nf.Q.value = .9; ng.gain.value = .22;
+  n.buffer = buf; n.connect(nf).connect(ng).connect(AC.destination); n.start(t);
+}
+function alarmCall() {
+  CALLS++;
+  const el = camMarker.getElement()?.firstElementChild;                  // sound waves from the camera
+  if (el) [0, 350, 700].forEach(ms => setTimeout(() => { const w = document.createElement('span'); w.className = 'wave'; el.appendChild(w); setTimeout(() => w.remove(), 1700); }, ms));
+  $('callPill').classList.remove('on'); void $('callPill').offsetWidth; $('callPill').classList.add('on');
+  setTimeout(() => $('callPill').classList.remove('on'), 2200);
+  if (!S.alarm) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return; }
+  const t = AC.currentTime + .02; [0, .55, 1.15].forEach(dt => bark(t + dt));
+}
+function checkDeterrent(f, prev) {             // while playing or stepping forward: call, then wait 4 s per deer
+  if (f < prev) { for (const k in lastCall) delete lastCall[k]; CALLS = 0; return; }
+  if (f !== prev + 1) return;
+  for (const tr of T) {
+    const r = latest(tr.rows, f);
+    if (r && f - r.f <= 4 && deters(r) && (lastCall[tr.id] == null || f - lastCall[tr.id] >= 8)) { lastCall[tr.id] = f; alarmCall(); break; }
+  }
+}
+
+/* ---------------- loop ---------------- */
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (S.playing && !drag) { S.t += dt * D.fps * S.speed; if (S.t >= N - 1) { S.t = 0; } }
+  const f = Math.min(N - 1, Math.floor(S.t + 1e-6));
+  if (f !== S.f) {
+    const prev = S.f; S.f = f; checkDeterrent(f, prev); showFrame(f); drawOverlay(f); drawMapFrame(f); drawPanels(f);
+    $('frameText').textContent = `Frame ${f} / ${N - 1}`;
+    $('clock').innerHTML = `${mmss(f / D.fps)} <small>/ ${mmss((N - 1) / D.fps)}</small>`;
+  }
+  moveMap(S.playing || drag ? S.t : f); moveHead();
+  requestAnimationFrame(tick);
+}
+setBase('dusk'); setPlaying(false); fitVideo(); fitAll(); drawLanes();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

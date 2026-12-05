@@ -1,0 +1,20 @@
+{
+ "f": 822.4910961534816,
+ "k1": 0.0,
+ "cx": 960.0,
+ "cy": 540.0,
+ "R": 806.0,
+ "meta": {
+  "method": "plumb-line fit",
+  "n_lines": 8,
+  "rms_px": 1.84,
+  "f_std_px": 10.9721,
+  "fov_horizontal_deg": 133.7,
+  "fov_circle_deg": 112.3,
+  "fov_diagonal_deg": 153.5
+ },
+ "model": "equidistant_poly3",
+ "formula": "r = f*(theta + k1*theta^3)",
+ "width": 1920,
+ "height": 1080
+}

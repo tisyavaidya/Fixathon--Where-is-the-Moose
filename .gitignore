@@ -4,7 +4,9 @@ __pycache__/
 # large data stays out of git
 data/*
 !data/.gitkeep
+!data/roads.geojson
 results/*/
 *.mp4
 *.zip
 .streamlit/secrets.toml
+.venv/

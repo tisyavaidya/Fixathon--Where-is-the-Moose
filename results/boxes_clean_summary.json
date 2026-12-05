@@ -1,0 +1,167 @@
+[
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "01f642f3",
+  "night": false,
+  "sun_elev": 0.0,
+  "boxes": 23,
+  "kept": 23
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "ca0f739f",
+  "night": true,
+  "sun_elev": -50.6,
+  "boxes": 22,
+  "kept": 22
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "8aa67e49",
+  "night": true,
+  "sun_elev": -23.1,
+  "boxes": 26,
+  "kept": 26
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "8bc1512f",
+  "night": false,
+  "sun_elev": 7.2,
+  "boxes": 25,
+  "kept": 25
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "7db98cab",
+  "night": true,
+  "sun_elev": -12.7,
+  "boxes": 26,
+  "kept": 26
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "ddf455a8",
+  "night": false,
+  "sun_elev": -0.9,
+  "boxes": 23,
+  "kept": 23
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "1b9933d6",
+  "night": false,
+  "sun_elev": 3.1,
+  "boxes": 29,
+  "kept": 29
+ },
+ {
+  "camera": "EDGE-001-000013",
+  "event_id": "d7a09811",
+  "night": true,
+  "sun_elev": -42.1,
+  "boxes": 26,
+  "kept": 26
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "4d00fe5e",
+  "night": true,
+  "sun_elev": -14.7,
+  "boxes": 15,
+  "kept": 15
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "f61f13e9",
+  "night": true,
+  "sun_elev": -16.8,
+  "boxes": 22,
+  "kept": 17,
+  "low_score": 5
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "c3cd4edf",
+  "night": true,
+  "sun_elev": -26.5,
+  "boxes": 21,
+  "kept": 18,
+  "low_score": 3
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "270339f0",
+  "night": true,
+  "sun_elev": -18.6,
+  "boxes": 27,
+  "kept": 25,
+  "low_score": 2
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "7bd43634",
+  "night": false,
+  "sun_elev": 12.7,
+  "boxes": 21,
+  "kept": 15,
+  "low_score": 6
+ },
+ {
+  "camera": "EDGE-001-000067",
+  "event_id": "2d2962bb",
+  "night": false,
+  "sun_elev": 2.7,
+  "boxes": 24,
+  "kept": 23,
+  "low_score": 1
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "0b427db5",
+  "night": false,
+  "sun_elev": 15.7,
+  "boxes": 15,
+  "kept": 15
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "f4266a01",
+  "night": false,
+  "sun_elev": 11.7,
+  "boxes": 31,
+  "kept": 31
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "c9cb37b5",
+  "night": false,
+  "sun_elev": 15.1,
+  "boxes": 15,
+  "kept": 15
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "0de7cda7",
+  "night": false,
+  "sun_elev": 14.9,
+  "boxes": 30,
+  "kept": 30
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "2ac6d215",
+  "night": false,
+  "sun_elev": 13.2,
+  "boxes": 78,
+  "kept": 78
+ },
+ {
+  "camera": "EDGE-001-000068",
+  "event_id": "1c1244bb",
+  "night": false,
+  "sun_elev": 9.5,
+  "boxes": 35,
+  "kept": 35
+ }
+]

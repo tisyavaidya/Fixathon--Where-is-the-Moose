@@ -1,0 +1,27 @@
+[project]
+name = "fixathon-where-is-the-moose"
+version = "0.1.0"
+description = "Flox trail-camera pixels to map positions: fisheye lens, camera pose, deer tracks, app"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "opencv-python>=4.10",
+    "pyproj>=3.6",
+    "matplotlib>=3.8",
+    "requests>=2.31",
+    "streamlit>=1.40",
+    "streamlit-folium>=0.22",
+    "folium>=0.17",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+# an app + scripts, not an installable package
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

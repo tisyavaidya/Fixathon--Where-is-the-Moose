@@ -1,0 +1,262 @@
+Fixathon Team Plan – Where Exactly Is That Moose?
+Dec 4, 2026
+Goal and what we deliver
+We turn an ordinary trail camera into a measuring instrument: from one photo we place the animal on a satellite map and report its distance, size and direction. Track 1, Alternative A, using Flox's own camera clips from Sättra Gård near Stockholm. Planning assumes 12 working hours (H0 = kick-off), with submission at H11.5 and the hard deadline at H12.
+What the jury gets (from the challenge brief): a working prototype or proof of concept, plus a short video that documents it. The jury judges after the Fixathon, so the video is the product.
+Deliverable
+Minimum (must ship)
+Nice to have
+Prototype
+Streamlit app: the field camera, video frame with box and foot point, deer dots on an aerial map, distance in metres
+All 3 cameras, tracks with heading and speed, uncertainty ellipses, viewshed, road alert
+Accuracy
+Leave-one-out landmark error in metres for the field camera
+Deer used as the calibration ruler; the two forest cameras agreeing on shared trees
+Video
+2–3 min screen recording with voice-over
+Fisheye frame before and after undistortion
+Repo
+GitHub with README, screenshot, run instructions, data credits
+3–5 slides
+Definition of done: a stranger can watch the video and understand the problem, see the dot move on the map, and hear one honest accuracy number.
+How we stand out
+Most teams will stop at "a dot on the map". We win on three things: a smarter calibration method, visible honesty about error, and a direct answer to Flox's real problem. None of it starts before the G2 gate (H4.5); the field camera end to end comes first.
+Differentiator
+What it is
+Why the jury cares
+Who, when
+Replaces
+Deer as the ruler
+A deer is about the same size wherever it stands. How its box size changes across the frame reveals camera height and tilt. Six deer over 30 s give dozens of free measurements.
+Answers the brief's "limited manual calibration" with a fresh idea: the animals calibrate the camera. If it falls short, it still works as a validation check.
+You, H6.5–7.5
+Terrain-model stretch (now optional)
+Uncertainty ellipses
+Every deer on the map gets an error ellipse from ~200 simulated runs with small noise in pixel, heading, height and tilt. Small near the camera, large far away.
+Turns our weakest point (far deer) into a show of rigour, and it looks striking.
+B, H6–7
+Forest/night clip work (night is now a bonus)
+Viewshed and road alert
+The edge of the image circle projected onto the map shows what ground each camera really watches and how far it is reliable. With the nearest road from OpenStreetMap, the app warns: "deer 40 m from the road, approaching at 1.2 m/s".
+Shows exactly what Flox's deterrent needs: act only when an animal is close and heading for danger.
+C, H6–7.5
+UI polish
+Density vision slide
+One slide: distance, speed and watched area are the inputs ecologists use to estimate animals per km² without recognising individuals.
+Lifts the story from pixels to populations. No code.
+C, H9.5–10.5
+Part of the edit hour
+Datasets
+Flox sent its own dataset, so it becomes the main source. It is small (20 clips, a few MB), comes from three edge cameras at Sättra Gård near Stockholm, and includes the camera positions and the model's boxes. The Amsterdam dunes data moves to backup.
+Camera
+Site
+Position (lat, lon)
+Heading
+Clips
+What it sees
+EDGE-001-000068
+Field
+59.412076, 17.466778
+90° (east)
+6, all day
+Open field, tree line at the far end, up to 6 deer at once. Start here.
+EDGE-001-000013
+Boat storage
+59.406689, 17.467525
+174° (south)
+8 (4 day, 4 night)
+Pine forest floor, roe deer
+EDGE-001-000067
+Boat storage
+59.407008, 17.467650
+178° (south)
+6 (2 day, 4 night)
+Pine forest floor with one trunk in front; about 36 m north of 000013, facing the same way
+What each clip gives: an MP4 of 1920×1080, 30 s, 60 frames at 2 frames per second (frame time = frame_index / 2 s), plus a JSON with one box per animal per frame as [x, y, w, h] in fractions of the image, and a score.
+What it does not give, and what that changes:
+• The lens is a fisheye. The picture is a circle with a dark border, and straight lines bend. A plain homography is wrong; we must estimate the lens model first.
+• Height, tilt and field of view are unknown. We recover them from the scene: tree trunks, the tree line, field edges and buildings seen both in the clip and from above.
+• Position and heading were set by hand: expect a few metres and about 10° of error. Treat both as values to correct, not as truth.
+• No ground truth for where the animals were. Validation has to come from consistency checks.
+• Boxes come from the edge model, so no MegaDetector is needed. Some boxes are false alarms (lens glare at night), and the class labels are noisy ("Cattle", "Wapiti" for roe deer). Call them "deer" in the demo.
+Aerial imagery and terrain (Sweden): Lantmäteriet, the Swedish mapping agency, publishes open geodata; its historical orthophotos are CC0, and the 1 m ground elevation model is open too. The current orthophoto download needs an account and its own terms, so check before showing it in the video. Esri World Imagery is fine for picking landmarks while working.
+Backup: Amsterdam dunes camera traps (CC BY 4.0). Normal lenses, known height (30 cm), and pairs of cameras on the same ground. Use it only if the fisheye model fails; pilot2.zip is 346 MB.
+Team roles
+Each person owns one track end to end, so nobody waits on anyone until the H4.5 integration gate. With the boxes already given, B moves from running a detector to landmarks and tracking.
+Person
+Owns
+Produces (handoff)
+Hands to
+Also responsible for
+You: geometry
+Fisheye lens model, camera pose (height, tilt, heading), pixel-to-map function, accuracy numbers
+calib/lens.json, calib/<camera>.json and geo.py with pixel_to_latlon(camera, u, v)
+B (tracks), C (app), everyone (video numbers)
+Final call on what is "good enough" at each gate
+B: landmarks and tracks
+Day frames per camera, landmark pairs (frame ↔ aerial photo), box cleaning, linking boxes into tracks
+calib/<camera>_landmarks.csv and results/tracks.csv (clip, track id, frame, foot u/v in pixels, score)
+You (landmarks), C (app)
+Git repo, data folder, credits
+C: app and story
+Streamlit app with frame slider and aerial map, storyboard, video edit, submission
+app.py, the video, README, slides
+Organisers
+Timekeeper; asks Flox and organisers the open questions
+Shared contract (agree at H0, do not change after): pixels are in the 1920×1080 frame (u = x × 1920, v = y × 1080 from the JSON fractions); foot point = bottom-centre of the box; time = frame_index / 2 seconds; ground coordinates are metres east/north of the camera in SWEREF 99 TM (EPSG:3006); every row is keyed by event_id and frame_index.
+Communication: one shared chat and the GitHub repo. A 5-minute stand-up at every gate: done, blocked, next. Work on the dev branch; merge to main at each gate.
+Timeline and work diagram
+The three tracks run side by side from H0.5 and only meet at the four gates; everything after H8 is the video and submission, done together.
+Read it top to bottom per person. Dashed orange lines are the gates: stop, do a 5-minute stand-up, and apply the scope cuts from Risks if a gate is missed. Grey dashed bars are buffer; spend them only on the risks listed below.
+Technical pipeline
+No model training, and no detector to run: the boxes come with the data. The hard part is geometry: a fisheye lens and a camera whose height, tilt and exact heading we must recover from the scene. Do the field camera end to end first; the forest cameras come after G2.
+1.  Frames and aerial views (B, H0.5–1). ffmpeg -i clip.mp4 frames/%02d.jpg on one sharp day clip per camera. Find each camera's coordinates in the aerial imagery and save the view. Done when: one clean day frame and one aerial view per camera are in data/.
+2.  Lens model (You, H0.5–2.5). This blocks everything else, so start it first.
+    ◦ Find the image circle: threshold the dark border and fit a circle → centre (cx, cy) and radius R.
+    ◦ Assume an equidistant fisheye, r = f · θ (distance from centre grows with the angle off the axis). The field of view is unknown, so fit f (and later one extra distortion term) by making things that are straight in reality straight again: tree trunks, the far tree line, field edges. Click 5–10 such lines and minimise how much they bend (plumb-line method, scipy.optimize.least_squares).
+    ◦ Output a function from pixel to viewing direction:
+    def pixel_to_ray(u, v, cx, cy, f):
+        x, y = (u - cx) / f, (v - cy) / f
+        theta, phi = np.hypot(x, y), np.arctan2(y, x)   # equidistant model
+        return np.array([np.sin(theta) * np.cos(phi),
+                         np.sin(theta) * np.sin(phi),
+                         np.cos(theta)])
+    All three cameras are the same Flox device, so one lens model should serve all of them. Done when: undistorted trunks and the tree line look straight.
+3.  Landmarks (B, H1–3). Per camera, 6–10 points seen in the frame and from above: field corners and edges, building corners, gaps in the tree line, trunk bases. Record pixel (u, v) and lat/lon in calib/<camera>_landmarks.csv. Field camera first, ready by H2.5.
+4.  Camera pose (You, H2.5–4). Unknowns: height, tilt, roll, heading (start from 90°, 174°, 178°; allow about ±15°) and a position correction of a few metres. Rotate each landmark's ray by the pose, intersect it with flat ground at −height, and fit the unknowns so the landmarks land on their aerial positions (least_squares, with soft limits on how far position and heading may move). Six unknowns need at least 4 landmarks; use 6–10. Done when: near landmarks land within about 2 m.
+5.  Clean boxes and build tracks (B, H3–6). Convert boxes to pixels; drop scores under 0.5 and boxes outside the image circle; at night, drop small boxes that never move (lens glare). Link boxes between frames by nearest foot point (scipy.optimize.linear_sum_assignment for the clip with six deer). Map every foot point with pixel_to_latlon, then speed and heading per track from positions 0.5 s apart, smoothed over a few frames.
+6.  Validate (You, H5.5–6.5). There is no ground truth, so use four consistency checks, strongest first:
+    1.  Two cameras, same trees: 000067 stands about 36 m north of 000013 and both face south. Trunks visible to both should map to the same spot from either camera.
+    2.  Size vs. distance: each deer gets two independent distances, one from where its feet touch the ground and one from how tall its box is (a roe deer stands about 1 m with its head up). If the camera model is right, they agree.
+    3.  Leave-one-out: refit the pose without one landmark, map that landmark, record the error in metres; repeat for each.
+    4.  Plausible motion: walking deer move about 0.5–2 m/s, tracks are smooth, dots stay on open ground. Report every number by distance band (under 10 m, 10–25 m, 25–50 m, over 50 m). Uncertainty ellipses (B, H6–7): rerun pixel_to_latlon ~200 times per foot point with noise of about ±3 px on the foot, ±5° heading, ±20% height and ±2° tilt; draw the 90% ellipse of the resulting dots.
+7.  App (C, H0.5–7.5). Streamlit with streamlit-folium. Left: the video frame with boxes and foot points, with a frame slider (60 frames). Right: aerial map with camera pin, view cone and deer tracks. Below: distance, speed, heading per deer. Build with dummy data first; swap in real files at H4.5. From H6 (C): project the image-circle edge onto the map as each camera's viewshed, shaded by reliable range; load the nearest roads from OpenStreetMap (osmnx or an Overpass query, saved the night before) and show an alert when a track is within 50 m of a road and heading towards it, with distance and speed.
+8.  Stretch (You, H6.5–7.5). Deer as the ruler. For each box, the foot point and the box height must agree on distance if height and tilt are right (assume about 1 m head-up height for a deer, the same for all). Fit height and tilt so that all boxes across the field clip agree, using few or no landmarks, and compare with the landmark fit. Show both numbers in the video. Optional after that: Lantmäteriet's 1 m elevation model instead of flat ground.
+Expect good accuracy near the camera and weak accuracy far away. In the field clip the deer boxes are only about 13–27 px tall and their feet sit just below the tree line, where a pixel of error covers many metres of ground. Add the unknown height and a heading that may be off by 10°, and the far deer will carry errors of metres to tens of metres. That is fine if we say it: show the error by distance band, and use the forest clips (deer closer to the camera) for the most precise examples.
+Video plan
+A 2:45 screen recording with voice-over, recorded at H8, edited by C. The Flox clips do half the work: real deer, real cameras, a real farm near Stockholm.
+Time
+On screen
+Voice-over (who)
+Shot ready by
+0:00–0:15
+Field clip: six deer grazing, edge-model boxes
+"Flox's camera sees six deer, but not where they are." (C)
+H1
+0:15–0:40
+Fisheye frame next to its undistorted version, trunks and tree line straightening
+"First we teach the computer how this lens bends the world." (You)
+H2.5
+0:40–1:05
+Deer boxes shrinking with distance, then the fitted height and tilt
+"Then the deer calibrate the camera: an animal's size tells us how far away it is." (You)
+H7.5
+1:05–1:40
+Live app: frame slider, deer tracks with uncertainty ellipses on the aerial map
+"Every box becomes a point on the map, with an honest error: small up close, large far away." (B)
+H7
+1:40–2:05
+Viewshed on the map, then the road alert firing as a deer heads for the road
+"Deer 40 m from the road, approaching at 1.2 m/s: exactly when a deterrent should act." (C)
+H7.5
+2:05–2:25
+Accuracy panel: two forest cameras agreeing on the same trees; landmark fit vs. deer fit
+"Two cameras 36 m apart put the same tree within X m. Near the camera we are within Y m." (You)
+H6.5
+2:25–2:45
+Density vision slide, then credits
+"Distance, speed and watched area are what ecologists need to count animals per square kilometre. Every Flox camera can now provide them." (C)
+H10
+How to record: QuickTime → File → New Screen Recording on the Mac, app in full screen, browser zoom 125%. Record voice separately in a quiet corner with a phone or headset if the venue is loud, then lay it under the screen capture.
+Rules: real numbers only, even modest ones; credit Flox (clips and camera data) and the aerial imagery source on the last frame, and check with Flox that the clips may be shown; record a backup take of the demo at H6 in case the app breaks later.
+Risks and fallbacks
+The plan holds 2 person-hours of buffer at H7–8 plus one full team hour at H10.5–11.5. The biggest new risk is the fisheye lens model, so it starts first and has a fallback ready by H2.5.
+Risk
+Sign you are hit
+Fallback
+Decided by
+Fisheye fit does not converge
+Trunks still bent at H2
+Fix the field of view at a typical value (try 150° and 180°, keep the one that straightens best) and only use the central part of the image (within ~60% of the radius)
+You at G1
+Too few landmarks visible from above
+Under 4 good points for the field camera
+Use the tree line as a far line of known bearing plus field edges; in the forest, use trunk bases and the other camera
+B at H2.5
+Pose fit is unstable (height or tilt jumps around)
+Leave-one-out over ~5 m for near landmarks
+Fix height at a sensible value (e.g. 0.5–1.5 m, tested) and fit only tilt and heading; say so in the video
+You at G2
+Heading or position off more than expected
+Whole scene rotated or shifted on the map
+Let the fit correct them; if it fights, fix them by eye on 2 landmarks first
+You
+Far deer have huge errors
+Spread of tens of metres beyond 50 m
+Expected. Report by distance band and demo the near field; show the far deer as "approximate"
+You at G2
+False alarms at night
+Boxes that never move, on bright spots
+Filter as in step 5; demo day clips; night is a bonus
+B
+Boxes jump between deer
+Tracks zig-zag in the six-deer clip
+Gate the matching on maximum 3 m per 0.5 s; drop short tracks
+B
+Uneven ground in the forest
+Dots drift with distance
+Name it; stretch goal uses the 1 m elevation model
+You
+Aerial image licence unclear
+Unsure if the image may go in the video
+Use the CC0 historical orthophotos or Esri with attribution
+C
+App breaks late
+Error after H7.5
+Feature freeze at G3; the H6 backup recording is the safety net
+C
+Person drops out or is sick
+Missed stand-up
+Cut to the minimum: field camera only, no stretch
+Team at the next gate
+Video export or upload is slow
+Upload not started by H11
+Export 1080p; unlisted YouTube link from a hotspot
+C
+If the deer-as-ruler fit falls short: keep it as a validation check (size vs. distance) and say so; the landmark fit stays the main result. If OpenStreetMap is unreachable at the venue: use the road file saved the night before.
+Scope cuts, in order, if behind at G2: deer-as-ruler fit → road alert (keep the viewshed) → night clips → second forest camera → speed and heading. Never cut: the field camera end to end, the uncertainty ellipses, one accuracy number, the video.
+Checklists
+Tonight (about 1 hour, saves 2 hours tomorrow)
+[ ] Everyone: get the Flox folder (flox_challenge_a_pixel_to_gps, a few MB) and read its README
+[ ] B: create the GitHub repo with folders data/, calib/, results/, app/; extract one day frame per camera with ffmpeg
+[ ] Everyone: pip install opencv-python numpy scipy pyproj streamlit streamlit-folium folium
+[ ] You: write the image-circle finder and try the equidistant fisheye model on the field frame
+[ ] B: find the three camera positions in aerial imagery and save the views; note candidate landmarks
+[ ] C: storyboard and script draft; app skeleton that plays a clip frame by frame; download the roads around Sättra Gård from OpenStreetMap and save them to data/roads.geojson
+Kick-off (H0–H0.5)
+[ ] Confirm the exact deadline, the submission format and where to upload
+[ ] Ask Flox: camera model and lens field of view, typical mounting height, whether the clips may be shown in the video and how to credit them
+[ ] Agree on the shared contract: pixels in 1920×1080, event_id + frame_index, SWEREF 99 TM metres
+[ ] Put the four gate times in everyone's phone as alarms
+Gates
+[ ] G1, H2.5: lens model straightens trunks (or fallback chosen); field-camera landmarks ready
+[ ] G2, H4.5: field camera end to end in the app; first leave-one-out number; apply scope cuts if behind
+[ ] G3, H8: feature freeze, nothing new after this; backup recording exists
+[ ] G4, H11.5: submitted
+Submission
+[ ] Video, 2–3 min, MP4 1080p or an unlisted YouTube or Vimeo link
+[ ] GitHub repo: app.py, calibration files, README with screenshot and run steps
+[ ] Credits: Flox (clips, camera positions, edge-model boxes) and the aerial imagery source (Lantmäteriet or Esri)
+[ ] Slides (3–5), including the density vision slide
+[ ] Test the video link from a phone that is not logged in
+Sources
+• Challenge brief: Norrsken Physical AI page, Track 1 (Notion, read 4 Dec 2026)
+• Flox dataset README, flox_challenge_a_pixel_to_gps (received 4 Dec 2026)
+• Lantmäteriet historical orthophotos (CC0) and orthophoto download
+• Backup data: Amsterdam dunes dataset, Zenodo, data paper
+• DEMs for camera-trap distance estimation
+
+Instruction:
+An important piece of information regarding challenge 1. The field of view of the fisheye camera is 110 degrees.
+
+The average height of where the camera is mounted is around 1.5 to 2 meters. But this is not a constant. Would be useful to determine it from the image.
