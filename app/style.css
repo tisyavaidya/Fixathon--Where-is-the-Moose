@@ -5,7 +5,7 @@
 
 :root {
   --paper: #f4f1e6; --card: #fbfaf4; --sage: #a3b49a; --sage2: #e9efe2; --moss: #5e8b5f;
-  --ink: #3d5a40; --muted: #6f8571; --dim: #9aab98; --apricot: #e39a45; --line: rgba(61,90,64, .13);
+  --ink: #3d5a40; --muted: #56705a; --dim: #5f765f; --apricot: #e39a45; --line: rgba(61,90,64, .13);
   --serif: Fraunces, Georgia, serif; --sans: Nunito, system-ui, sans-serif;
 }
 .stApp {
@@ -38,7 +38,7 @@ iframe { border: 0; border-radius: 20px; }
 @keyframes twitchL { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-10deg); } }
 @keyframes twitchR { 0%, 90%, 100% { transform: rotate(0); } 94% { transform: rotate(10deg); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
-.brand-name { font: 600 1.3rem/1.1 var(--serif); color: var(--ink); }
+.brand-name { font: 600 1.12rem/1.15 var(--serif); color: var(--ink); }
 .brand-name::after { content: " ✧"; color: var(--apricot); font-size: .8em; }
 .brand-sub { color: var(--muted); font-size: .8rem; font-weight: 600; }
 

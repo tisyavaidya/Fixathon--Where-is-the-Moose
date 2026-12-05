@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <style>
-:root { --bg: #eef0e4; --text: #3d5a40; --muted: #6f8571; --dim: #9aab98; --line: rgba(61,90,64,.1);
+:root { --bg: #eef0e4; --text: #3d5a40; --muted: #56705a; --dim: #5f765f; --line: rgba(61,90,64,.1);
   --amber: #e39a45; --coral: #dd7a58; --mint: #5e9c61; --red: #d45f55; --sky: #5a9fc4;
   --display: Fraunces, Nunito, system-ui, sans-serif; }
 * { box-sizing: border-box; }
@@ -23,8 +23,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
     radial-gradient(1px 1px at 55% 30%, #fff6, transparent), radial-gradient(1.5px 1.5px at 22% 88%, #fff7, transparent),
     radial-gradient(1px 1px at 66% 86%, #fff8, transparent), radial-gradient(1px 1px at 92% 34%, #fff6, transparent),
     radial-gradient(1px 1px at 6% 52%, #fff7, transparent), radial-gradient(1px 1px at 44% 8%, #fff6, transparent); }
-.maplibregl-ctrl-attrib { background: rgba(251,250,244,.7) !important; color: #6f8571 !important; font-size: 10px; }
-.maplibregl-ctrl-attrib a { color: #6f8571 !important; }
+.maplibregl-ctrl-attrib { background: rgba(251,250,244,.7) !important; color: #56705a !important; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #56705a !important; }
 .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 .glass { background: rgba(251,250,244,.74); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px);
@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: linear-gradient(135deg, var(--amber), var(--coral)); box-shadow: 0 12px 30px -10px rgba(221,122,88,.8);
   transition: transform .15s, opacity .2s, filter .2s; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; }
 .btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
-.btn:disabled { opacity: .35; transform: none; cursor: not-allowed; box-shadow: none; }
+.btn:disabled { opacity: 1; background: #e4e8dc !important; color: #56705a !important; transform: none; cursor: not-allowed; box-shadow: none; filter: none; }
 .btn.ghost { background: rgba(61,90,64,.06); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
 .grad { background: linear-gradient(90deg, var(--amber), var(--coral) 45%, var(--mint) 90%); background-size: 200% 100%;
@@ -53,7 +53,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .how { display: grid; gap: 10px; margin: 0 0 26px; }
 .how div { display: flex; gap: 12px; align-items: flex-start; color: #4f6b52; font-size: 13.5px; }
 .how b { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--display);
-  background: rgba(227,154,69,.14); color: var(--amber); }
+  background: rgba(227,154,69,.18); color: #9a5a14; }
 .intro-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .globe-tag { position: absolute; right: 30px; bottom: 74px; z-index: 4; text-align: right; color: var(--muted); font-size: 12px; }
 .globe-tag b { display: block; color: var(--text); font: 600 15px var(--display); }
@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .crop { position: absolute; right: 10px; bottom: 10px; width: 34%; aspect-ratio: 1; border-radius: 12px; overflow: hidden;
   border: 2px solid var(--c, var(--amber)); box-shadow: 0 10px 30px rgba(47,74,51,0.27); }
 .crop img { width: 100%; height: 100%; display: block; }
-.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(47,74,51,0.27); }
+.crop span { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 600; letter-spacing: .1em; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; }
 .ask { font-size: 14.5px; color: #4f6b52; }
 .ask b { color: var(--text); }
 .clues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -171,6 +171,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .streak.on { display: block; animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
 .bonus { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 8px; font: 600 12px var(--display); background: rgba(227,154,69,.15); color: #9a5f22; }
 #fx { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+.tip { cursor: inherit; text-decoration: underline dotted; text-decoration-color: currentColor; text-underline-offset: 3px; }
+#tipbox { position: fixed; z-index: 99999; max-width: 260px; padding: 7px 10px; border-radius: 10px; background: #2f4a33; color: #fbfaf4;
+  font: 500 12px/1.4 Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(30,45,32,.3); pointer-events: none; opacity: 0; transition: opacity .08s; }
+#tipbox.on { opacity: 1; }
 </style>
 </head>
 <body>
@@ -182,7 +186,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
   <div class="glass fade" id="intro">
     <div class="eyebrow">A game · Flox edge cameras</div>
-    <h1>Where exactly is that <span class="grad">deer?</span></h1>
+    <h1>Can you beat <span class="grad">the model?</span></h1>
     <p>Three wildlife cameras watch a farm in Sweden. They see deer, but not where the deer stand. Can you do better than the computer?</p>
     <div class="how">
       <div><b>1</b>Look at a real camera frame. One deer is highlighted.</div>
@@ -475,9 +479,10 @@ function fillCard(r) {
     <rect width="${G.W}" height="${G.H}" fill="#000" opacity=".5" mask="url(#m)"/>
     <rect class="spot" x="${x1 - p}" y="${y1 - p}" width="${x2 - x1 + 2 * p}" height="${y2 - y1 + 2 * p}" rx="14" stroke="${r.color}"/>`;
   $('cAsk').innerHTML = `The camera is the <b>orange pin</b>, looking <b>${COMPASS[Math.round(r.heading / 45) % 8]}</b> (the shaded fan). <b>Where is this deer standing?</b>`;
-  $('cClues').innerHTML = [['Facing', `${r.heading}° ${COMPASS[Math.round(r.heading / 45) % 8]}`], ['Box height', `${Math.round(r.box[3] - r.box[1])} px`],
-    ['Foot point', `${Math.round((r.box[0] + r.box[2]) / 2)}, ${Math.round(r.box[3])}`]]
-    .map(([a, b]) => `<div class="clue"><div class="k">${a}</div><div class="v">${b}</div></div>`).join('');
+  $('cClues').innerHTML = [['Facing', `${r.heading}° ${COMPASS[Math.round(r.heading / 45) % 8]}`, 'Compass direction the camera points. The deer is somewhere in that direction.'],
+    ['Box height', `${Math.round(r.box[3] - r.box[1])} px`, 'Height of the deer\'s box in the image. A smaller box usually means the deer is further away.'],
+    ['Foot point', `${Math.round((r.box[0] + r.box[2]) / 2)}, ${Math.round(r.box[3])}`, 'Foot point: the pixel where the hooves meet the ground (bottom-middle of the box). This is the point the model projects onto the map.']]
+    .map(([a, b, t]) => `<div class="clue" title="${t}"><div class="k tip">${a}</div><div class="v">${b}</div></div>`).join('');
   $('cResult').className = 'result'; $('lock').disabled = true; $('lock').textContent = 'Lock in guess';
   $('lock').onclick = lockIn; $('tip').textContent = 'Click the map to place your pin. Drag it to adjust.';
   $('hint').style.display = ''; $('hint').disabled = false; $('hint').onclick = () => giveHint(r);
@@ -580,6 +585,29 @@ function endGame() {
 $('start').onclick = startGame;
 $('again').onclick = () => { $('arc').style.strokeDashoffset = 465; startGame(); };
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('lock').disabled && phase !== 'flying') $('lock').click(); });
+</script>
+<script>
+/* instant tooltips: any element with a title shows its explanation right away (no browser delay, no help cursor) */
+(function () {
+  const box = document.createElement('div'); box.id = 'tipbox'; document.body.appendChild(box);
+  let cur = null;
+  function place(e) {
+    const r = box.getBoundingClientRect(), pad = 10;
+    let x = e.clientX + 14, y = e.clientY + 16;
+    if (x + r.width > innerWidth - pad) x = innerWidth - r.width - pad;
+    if (y + r.height > innerHeight - pad) y = e.clientY - r.height - 12;
+    box.style.left = Math.max(pad, x) + 'px'; box.style.top = Math.max(pad, y) + 'px';
+  }
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[title],[data-tip]');
+    if (!el) { box.classList.remove('on'); cur = null; return; }
+    if (el.hasAttribute('title')) { el.dataset.tip = el.getAttribute('title'); el.removeAttribute('title'); }
+    if (!el.dataset.tip) return;
+    cur = el; box.textContent = el.dataset.tip; box.classList.add('on'); place(e);
+  });
+  document.addEventListener('mousemove', e => { if (cur) place(e); });
+  document.addEventListener('mouseout', e => { if (cur && !cur.contains(e.relatedTarget)) { box.classList.remove('on'); cur = null; } });
+})();
 </script>
 </body>
 </html>
