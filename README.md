@@ -94,7 +94,7 @@ Writes `extras/out/geojson/<event_id>.geojson`: a WGS84 FeatureCollection with t
 fitted height and tilt), its viewshed clipped at 10 / 25 / 50 m, one LineString per track (start/end time UTC, mean
 speed, heading, number of boxes), one Point per box (frame, time, score, distance, 90 % region semi-axes) and each
 box's 90 % region as a Polygon (`properties.kind` tells them apart). Built from `results/` and `geo.py`, nothing is
-recomputed; every file is reloaded and checked for NaN. In the app, **⬇ Export** (Explore, next to Reload)
+recomputed; every file is reloaded and checked for NaN. In the app, **⬇ Export** (Explore, top right)
 downloads the same file for the current clip, or all clips as a zip.
 
 **3. Accumulated paths per camera** (every day clip of a camera on one map):

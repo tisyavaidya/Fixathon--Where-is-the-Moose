@@ -33,7 +33,7 @@ Never fake it. If no clip triggers it, show a deer's "road (m)" and "towards roa
 
 ## Recording
 
-1. `python app/app.py`. In the sidebar, turn on **Reload teammates' files** after every push.
+1. `python app/app.py`. After every push, turn on **Developer details** (bottom of Explore) and press **↻ Reload**.
 2. Hide the browser's bookmarks bar, set zoom to 125 % and put the app in full screen.
 3. Record with QuickTime: File → New Screen Recording. Record one take per shot.
 4. Record the voice separately in a quiet corner (phone or headset), then lay it under the screen capture.
