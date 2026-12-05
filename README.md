@@ -83,6 +83,19 @@ back 500 times with our lens and the noise model of our 90 % regions (±3 px, ti
 3 m and 5 m of 90 % error per height and tilt) and `install_recommendation.md`. Flat ground and our noise model are
 assumptions, not measurements.
 
+**2. GeoJSON export** (one file per event, ready for any GIS or web map):
+
+```bash
+uv run python extras/export_geojson.py --event <event_id>   # one event
+uv run python extras/export_geojson.py --all --map          # every event, plus a folium map of the busiest
+```
+
+Writes `extras/out/geojson/<event_id>.geojson`: a WGS84 FeatureCollection with the camera (position, heading,
+fitted height and tilt), its viewshed clipped at 10 / 25 / 50 m, one LineString per track (start/end time UTC, mean
+speed, heading, number of boxes), one Point per box (frame, time, score, distance, 90 % region semi-axes) and each
+box's 90 % region as a Polygon (`properties.kind` tells them apart). Built from `results/` and `geo.py`, nothing is
+recomputed; every file is reloaded and checked for NaN.
+
 ## Data and credits
 
 - **Clips, camera positions and edge-model boxes:** Flox (Sättra Gård, near Stockholm),
