@@ -62,7 +62,7 @@ ground truth): about 1 m at 0–10 m, 4 m at 10–25 m and 13 m at 25–50 m. De
 - [Testing](docs/testing.md): what each test checks and how to run them
 - [Geometry and calibration](docs/geometry.md): lens, pose, deer as the ruler, accuracy, `geo.py`
 - [Landmarks and tracks](docs/landmarks-and-tracks.md): frames, landmarks, box cleaning, tracking, uncertainty
-- [App](docs/app.md): player, map, road alert, "Guess the deer", "Deer life"
+- [App](docs/app.md): player, map, road alert, "Guess the deer", "Track log"
 - [Storyboard](docs/storyboard.md): the video plan
 - [Backup: Amsterdam dunes](docs/backup-dunes.md): the fallback dataset and pipeline
 
@@ -96,6 +96,19 @@ speed, heading, number of boxes), one Point per box (frame, time, score, distanc
 box's 90 % region as a Polygon (`properties.kind` tells them apart). Built from `results/` and `geo.py`, nothing is
 recomputed; every file is reloaded and checked for NaN. In the app, **⬇ Export** (Explore, next to Reload)
 downloads the same file for the current clip, or all clips as a zip.
+
+**3. Accumulated paths per camera** (every day clip of a camera on one map):
+
+```bash
+uv run python extras/path_map.py                                  # every camera
+uv run python extras/path_map.py --camera EDGE-001-000068          # one camera; --include-night adds night clips
+uv run --with playwright python extras/path_map.py --png          # also a PNG screenshot per map (needs Chrome)
+```
+
+Writes `extras/out/paths_<device_serial>.html` (and `.png`): a folium map on Esri imagery with every track of the
+camera's day clips, coloured by clip (legend with clip time and track count), a HeatMap of all mapped foot points,
+the 50 m viewshed and the camera. Day or night comes from the `night` flag in `results/tracks.csv`; positions are the
+pipeline's, nothing is recomputed. In the app, **⬇ Export** also downloads this map for the selected camera.
 
 ## Data and credits
 
